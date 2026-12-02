@@ -194,13 +194,18 @@ export const [InteractiveTwinProvider, useInteractiveTwin] = createContextHook((
     if (selectedCategory === "road") {
       const r = roadMgr.roads.find((item) => item.id === selectedObjectId);
       if (!r) return null;
+      const posX = roadMgr.draftPosition ? roadMgr.draftPosition.x : r.x;
+      const posZ = roadMgr.draftPosition ? roadMgr.draftPosition.z : r.z;
+      const w = roadMgr.draftDimensions ? roadMgr.draftDimensions.width : r.width;
+      const d = roadMgr.draftDimensions ? roadMgr.draftDimensions.depth : r.depth;
+      const rot = roadMgr.draftDimensions ? roadMgr.draftDimensions.rotation : (r.rotation ?? 0);
       return {
         id: r.id,
         category: "road",
         name: r.name,
-        position: { x: r.x, y: 0.05, z: r.z },
-        rotation: r.rotation ?? 0,
-        dimensions: { width: r.width, length: r.depth, height: 0.1 },
+        position: { x: posX, y: 0.05, z: posZ },
+        rotation: rot,
+        dimensions: { width: w, length: d, height: 0.1 },
         data: r,
       };
     }
@@ -234,6 +239,8 @@ export const [InteractiveTwinProvider, useInteractiveTwin] = createContextHook((
     bldMgr.draftPosition,
     bldMgr.draftDimensions,
     roadMgr.roads,
+    roadMgr.draftPosition,
+    roadMgr.draftDimensions,
   ]);
 
   // Sync selection from sub-providers

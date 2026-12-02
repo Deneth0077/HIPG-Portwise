@@ -30,9 +30,9 @@ const TYPE_FILTER_TABS: Array<{ id: YardType | "all"; label: string; icon?: Reac
 ];
 
 import { useBuildingManagement } from "@/state/BuildingManagementProvider";
-import { Building2 } from "lucide-react";
+import { Building2, X } from "lucide-react";
 
-export const CapacityDashboard = memo(function CapacityDashboard() {
+export const CapacityDashboard = memo(function CapacityDashboard({ onClose }: { onClose?: () => void }) {
   const {
     dashboardMetrics,
     typeFilter,
@@ -67,6 +67,17 @@ export const CapacityDashboard = memo(function CapacityDashboard() {
             </p>
           </div>
         </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Yard Dashboard"
+            title="Close Yard Dashboard"
+            className="grid h-8 w-8 place-items-center rounded-[9px] border border-hairline bg-paper text-slate hover:bg-sand hover:text-ink transition-colors"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
 
         <div className="flex items-center gap-1.5">
           <button

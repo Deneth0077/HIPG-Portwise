@@ -30,7 +30,9 @@ import { useRoadManagement } from "@/state/RoadManagementProvider";
 import { roadRepository } from "@/data/roadRepository";
 import { fenceRepository } from "@/data/fenceRepository";
 import type { FenceType } from "@/data/fenceTypes";
-import { YardType, CapacityUnit, calculateYardMetrics } from "@/data/yardTypes";
+import { YardType, CapacityUnit, calculateYardMetrics, type YardBlockConfig } from "@/data/yardTypes";
+import { computeBayLabels, computeBlockGrid } from "@/data/containers";
+import { ROW_PITCH } from "@/data/layout";
 import { BuildingType } from "@/data/buildingTypes";
 import { cn } from "@/lib/utils";
 
@@ -529,6 +531,230 @@ export const TwinPropertiesInspector = memo(function TwinPropertiesInspector() {
                     </div>
                   )}
                 </div>
+
+                {/* Container Grid & Bay Numbering Controls */}
+                {category === "yard" &&
+                  data &&
+                  (data.yardType === "container" || data.yardType === "reefer" || data.yardType === "dual_purpose") && (() => {
+                    const yData = data as YardBlockConfig;
+                    const { numBays, numRows } = computeBlockGrid(
+                      dimensions.width,
+                      dimensions.length,
+                      yData.containerRows,
+                    );
+                    const currentLabels = computeBayLabels(numBays, yData);
+
+                    const updateRows = (nextRows: number) => {
+                      const clamped = Math.max(1, Math.min(16, nextRows));
+                      const nextLength = Math.max(4, Math.round((clamped * ROW_PITCH + 1.9) * 10) / 10);
+                      yardMgr.updateYardAction(id, {
+                        containerRows: clamped,
+                        length: nextLength,
+                      });
+                    };
+
+                    return (
+                      <div className="rounded-[10px] border border-hairline bg-card/50 p-2.5 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate">
+                            <Layers className="h-3 w-3 text-signal" /> Container Grid & Bay Numbers
+                          </span>
+                          <span className="font-mono text-[10px] font-bold text-slate">
+                            {numBays} Bays × {numRows} Rows
+                          </span>
+                        </div>
+
+                        {/* Row Count Stepper */}
+                        <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-paper px-2.5 py-1.5">
+                          <span className="text-[11.5px] font-bold text-slate">Rows (Width):</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => updateRows(numRows - 1)}
+                              className="grid h-6 w-6 place-items-center rounded bg-sand font-mono text-[13px] font-bold text-ink hover:bg-hairline"
+                            >
+                              -
+                            </button>
+                            <span className="w-6 text-center font-mono text-[12px] font-bold text-ink">
+                              {numRows}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateRows(numRows + 1)}
+                              className="grid h-6 w-6 place-items-center rounded bg-sand font-mono text-[13px] font-bold text-ink hover:bg-hairline"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Bay Start / Step / Direction */}
+                        <div className="grid grid-cols-3 gap-1.5 font-mono text-[11px]">
+                          <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-paper px-2 py-1">
+                            <span className="text-slate font-bold">Start:</span>
+                            <input
+                              type="number"
+                              value={yData.bayStart ?? 1}
+                              onChange={(e) =>
+                                yardMgr.updateYardAction(id, {
+                                  bayStart: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                })
+                              }
+                              className="w-9 text-right font-bold text-ink focus:outline-none"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-paper px-2 py-1">
+                            <span className="text-slate font-bold">Step:</span>
+                            <input
+                              type="number"
+                              value={yData.bayStep ?? 2}
+                              onChange={(e) =>
+                                yardMgr.updateYardAction(id, {
+                                  bayStep: Math.max(1, parseInt(e.target.value, 10) || 1),
+                                })
+                              }
+                              className="w-8 text-right font-bold text-ink focus:outline-none"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              yardMgr.updateYardAction(id, {
+                                bayDirection: (yData.bayDirection ?? "rtl") === "rtl" ? "ltr" : "rtl",
+                              })
+                            }
+                            className="rounded-[6px] border border-hairline bg-sand px-1.5 py-1 font-bold text-ink hover:bg-hairline"
+                            title="Toggle bay numbering direction"
+                          >
+                            {(yData.bayDirection ?? "rtl") === "rtl" ? "R → L" : "L → R"}
+                          </button>
+                        </div>
+
+                        {/* Custom Bay Labels Override */}
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-[10.5px] font-bold text-slate">
+                              Custom Bay Numbers (comma-separated):
+                            </span>
+                            {yData.customBayLabels && yData.customBayLabels.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => yardMgr.updateYardAction(id, { customBayLabels: undefined })}
+                                className="text-[10px] font-bold text-signal hover:underline"
+                              >
+                                Reset
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={
+                              yData.customBayLabels && yData.customBayLabels.length > 0
+                                ? yData.customBayLabels.join(", ")
+                                : currentLabels.join(", ")
+                            }
+                            onChange={(e) => {
+                              const parts = e.target.value.split(",").map((s) => s.trim());
+                              yardMgr.updateYardAction(id, { customBayLabels: parts });
+                            }}
+                            className="w-full rounded-[6px] border border-hairline bg-paper px-2 py-1 font-mono text-[10.5px] text-ink focus:outline-none focus:border-signal"
+                            placeholder="e.g. 01, 03, 05, 07..."
+                          />
+                        </div>
+
+                        {/* 20' & 40' Container Assignment (1-bay 20' / 2-bay 40', 6-high mid / 5-high edge) */}
+                        <div className="border-t border-hairline/70 pt-2 space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate">
+                              20&apos; &amp; 40&apos; Assignment
+                            </span>
+                            <span className="font-mono text-[9.5px] text-slate">
+                              Mid: 6H · Edge: 5H
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                            <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-paper px-2 py-1">
+                              <span className="font-bold text-slate">20&apos;:</span>
+                              <input
+                                type="number"
+                                min={0}
+                                value={yData.assigned20Count ?? 0}
+                                onChange={(e) => {
+                                  const c20 = Math.max(0, parseInt(e.target.value, 10) || 0);
+                                  const c40 = yData.assigned40Count ?? 0;
+                                  const teu = c20 + c40 * 2;
+                                  yardMgr.updateYardAction(id, {
+                                    assigned20Count: c20,
+                                    assigned40Count: c40,
+                                    occupiedCount: teu,
+                                    totalCapacity: Math.max(yData.totalCapacity, teu),
+                                  });
+                                }}
+                                className="w-14 text-right font-bold text-ink focus:outline-none"
+                              />
+                            </div>
+                            <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-paper px-2 py-1">
+                              <span className="font-bold text-slate">40&apos;:</span>
+                              <input
+                                type="number"
+                                min={0}
+                                value={yData.assigned40Count ?? 0}
+                                onChange={(e) => {
+                                  const c40 = Math.max(0, parseInt(e.target.value, 10) || 0);
+                                  const c20 = yData.assigned20Count ?? 0;
+                                  const teu = c20 + c40 * 2;
+                                  yardMgr.updateYardAction(id, {
+                                    assigned20Count: c20,
+                                    assigned40Count: c40,
+                                    occupiedCount: teu,
+                                    totalCapacity: Math.max(yData.totalCapacity, teu),
+                                  });
+                                }}
+                                className="w-14 text-right font-bold text-ink focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between mb-0.5">
+                              <span className="text-[10px] font-bold text-slate">
+                                40&apos; Priority Bays (2-slot each):
+                              </span>
+                              {(yData.assigned20Count !== undefined || yData.assigned40Count !== undefined) && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    yardMgr.updateYardAction(id, {
+                                      assigned20Count: undefined,
+                                      assigned40Count: undefined,
+                                      fortyFootBays: undefined,
+                                    })
+                                  }
+                                  className="text-[10px] font-bold text-signal hover:underline"
+                                >
+                                  Auto Fill
+                                </button>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              value={(yData.fortyFootBays ?? []).join(", ")}
+                              onChange={(e) => {
+                                const bays = e.target.value
+                                  .split(",")
+                                  .map((s) => s.trim())
+                                  .filter(Boolean);
+                                yardMgr.updateYardAction(id, { fortyFootBays: bays });
+                              }}
+                              className="w-full rounded-[6px] border border-hairline bg-paper px-2 py-1 font-mono text-[10.5px] text-ink focus:outline-none focus:border-signal"
+                              placeholder="Optional e.g. 01, 05, 09..."
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                 {/* 3D Perimeter Security Fence Quick Builder */}
                 {(category === "yard" || category === "building") && (

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { NavLink } from "react-router-dom";
-import { Bell, ChevronDown, Container, LayoutDashboard, MapPin, Network, Package, Search, Ship, Cctv } from "lucide-react";
+import { NavLink, useLocation } from "react-router-dom";
+import { Bell, Car, ChevronDown, Container, LayoutDashboard, MapPin, Network, Package, Search, Ship, Cctv } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,8 @@ import { TwinModeToolbar } from "@/components/twin/TwinModeToolbar";
 const TABS = [
   { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/vessels", label: "Vessels", icon: Ship, end: false },
-  { to: "/yard", label: "Yard", icon: Container, end: false },
+  { to: "/yard?type=roro", label: "RoRo", icon: Car, end: false, yardType: "roro" },
+  { to: "/yard?type=container", label: "Container", icon: Container, end: false, yardType: "container" },
   { to: "/shipments", label: "Shipments", icon: Package, end: false },
   { to: "/logistics", label: "Logistics", icon: Network, end: false },
 ];
@@ -49,6 +50,8 @@ function LiveClock() {
 export function TopBar() {
   const { setSearchOpen, open } = usePort();
   const { isCctvMode, setIsCctvMode } = useCctvManagement();
+  const location = useLocation();
+  const currentYardType = new URLSearchParams(location.search).get("type");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -77,23 +80,31 @@ export function TopBar() {
         </div>
       </NavLink>
 
-      <nav aria-label="Main navigation" className="flex min-w-0 items-center gap-0.5 md:ml-2">
-        {TABS.map((t) => (
-          <NavLink
-            key={t.to}
-            to={t.to}
-            end={t.end}
-            className={({ isActive }) =>
-              cn(
-                "flex h-10 min-w-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-2 text-[13.5px] font-semibold transition-colors max-[359px]:min-w-9 max-[359px]:px-1.5 sm:px-2.5 xl:px-3",
-                isActive ? "bg-signal-soft text-signal" : "text-ink/80 hover:bg-sand hover:text-ink",
-              )
-            }
-          >
-            <t.icon className="h-[18px] w-[18px] shrink-0 xl:h-[17px] xl:w-[17px]" aria-hidden="true" />
-            <span className="sr-only xl:not-sr-only">{t.label}</span>
-          </NavLink>
-        ))}
+      <nav aria-label="Main navigation" className="flex shrink-0 items-center gap-0.5 md:ml-2">
+        {TABS.map((t) => {
+          const isYardTab = Boolean(t.yardType);
+          const yardMatch =
+            isYardTab &&
+            location.pathname.startsWith("/yard") &&
+            (currentYardType === t.yardType || (!currentYardType && t.yardType === "container"));
+          return (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              end={t.end}
+              className={({ isActive }) => {
+                const active = isYardTab ? yardMatch : isActive;
+                return cn(
+                  "flex h-10 min-w-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[13px] font-semibold transition-colors max-[359px]:min-w-9 max-[359px]:px-1.5 sm:px-2.5 xl:px-2.5",
+                  active ? "bg-signal-soft text-signal" : "text-ink/80 hover:bg-sand hover:text-ink",
+                );
+              }}
+            >
+              <t.icon className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+              <span className="sr-only xl:not-sr-only">{t.label}</span>
+            </NavLink>
+          );
+        })}
 
         {/* CCTV Management Mode Button */}
         <button
@@ -102,18 +113,18 @@ export function TopBar() {
           aria-pressed={isCctvMode}
           title="Toggle CCTV Towers & Camera Coverage Management"
           className={cn(
-            "flex h-10 min-w-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-2 text-[13.5px] font-semibold transition-all max-[359px]:min-w-9 max-[359px]:px-1.5 sm:px-2.5 xl:px-3",
+            "flex h-10 min-w-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[13px] font-semibold transition-all max-[359px]:min-w-9 max-[359px]:px-1.5 sm:px-2.5 xl:px-2.5",
             isCctvMode
               ? "bg-signal text-white shadow-xs"
               : "text-ink/80 hover:bg-sand hover:text-ink"
           )}
         >
-          <Cctv className="h-[18px] w-[18px] shrink-0 xl:h-[17px] xl:w-[17px]" aria-hidden="true" />
-          <span className="sr-only xl:not-sr-only">CCTV Towers</span>
+          <Cctv className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+          <span className="sr-only xl:not-sr-only">CCTV</span>
         </button>
       </nav>
 
-      <div className="hidden lg:flex items-center ml-1">
+      <div className="hidden lg:flex shrink-0 items-center ml-1">
         <TwinModeToolbar />
       </div>
 
@@ -121,7 +132,7 @@ export function TopBar() {
         type="button"
         onClick={() => setSearchOpen(true)}
         aria-label="Search vessels, containers, trucks and sites"
-        className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-hairline bg-canvas/60 text-left text-[13px] text-slate transition-colors hover:bg-sand md:ml-2 md:flex md:w-[220px] md:items-center md:gap-2.5 md:px-3 lg:w-[260px] 2xl:w-[340px]"
+        className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-hairline bg-canvas/60 text-left text-[13px] text-slate transition-colors hover:bg-sand md:ml-2 md:flex md:w-[190px] md:items-center md:gap-2 md:px-3 lg:w-[210px] 2xl:w-[280px]"
       >
         <Search className="h-4 w-4 shrink-0" />
         <span className="hidden truncate md:inline">Search vessels, containers, trucks, sites…</span>

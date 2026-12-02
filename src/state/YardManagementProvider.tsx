@@ -1,6 +1,8 @@
 import createContextHook from "@nkzw/create-context-hook";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { yardRepository } from "@/data/yardRepository";
+import { roadRepository } from "@/data/roadRepository";
+import { resolveYardRoadOverlap } from "@/lib/yardRoadClearance";
 import type {
   YardBlockConfig,
   CreateYardInput,
@@ -25,8 +27,26 @@ export const [YardManagementProvider, useYardManagement] = createContextHook(() 
   // 3D Interactive Map editing state
   const [is3DEditMode, setIs3DEditMode] = useState(false);
   const [isPickingLocation, setIsPickingLocation] = useState(false);
-  const [draftPosition, setDraftPosition] = useState<{ x: number; z: number } | null>(null);
+  const [draftPosition, setDraftPositionState] = useState<{ x: number; z: number } | null>(null);
   const [draftDimensions, setDraftDimensions] = useState<{ width: number; length: number; rotation: number } | null>(null);
+
+  const setDraftPosition = useCallback(
+    (pos: { x: number; z: number } | null) => {
+      if (!pos || !selectedYardId) {
+        setDraftPositionState(pos);
+        return;
+      }
+      const cur = yards.find((y) => y.id === selectedYardId);
+      const dims = draftDimensions || {
+        width: cur?.width ?? 20,
+        length: cur?.length ?? 12,
+        rotation: cur?.rotation ?? 0,
+      };
+      const safe = resolveYardRoadOverlap(pos, dims, roadRepository.getAll());
+      setDraftPositionState({ x: safe.x, z: safe.z });
+    },
+    [selectedYardId, yards, draftDimensions],
+  );
 
   // Search, filter, and sorting
   const [searchQuery, setSearchQuery] = useState("");

@@ -61,9 +61,61 @@ function checkDigit(code: string): number {
 export const FEATURED_CONTAINER_ID = "SSLU4820197";
 export const FEATURED_BLOCK_ID = "L02";
 
-export function buildContainers(customBlocks?: Array<{ id: string; category: BlockCategory; x: number; z: number; width?: number; depth?: number; fill?: number }>): Container[] {
+export interface CustomContainerBlock {
+  id: string;
+  category: BlockCategory;
+  x: number;
+  z: number;
+  width?: number;
+  depth?: number;
+  rotation?: number;
+  fill?: number;
+  containerRows?: number;
+  bayStart?: number;
+  bayStep?: number;
+  bayDirection?: "ltr" | "rtl";
+  customBayLabels?: string[];
+  assigned20Count?: number;
+  assigned40Count?: number;
+  fortyFootBays?: string[];
+}
+
+export type RenderedContainer = Container & { rotY?: number; scaleX?: number };
+
+export interface BayNumberingOptions {
+  bayStart?: number;
+  bayStep?: number;
+  bayDirection?: "ltr" | "rtl";
+  customBayLabels?: string[];
+}
+
+/** Computes the display bay label for each bay column (0 .. numBays - 1). */
+export function computeBayLabels(numBays: number, opts?: BayNumberingOptions): string[] {
+  const start = opts?.bayStart ?? 1;
+  const step = opts?.bayStep ?? 2;
+  const dir = opts?.bayDirection ?? "rtl";
+  const custom = opts?.customBayLabels;
+
+  return Array.from({ length: numBays }, (_, b) => {
+    const override = custom?.[b]?.trim();
+    if (override) return override;
+    const idx = dir === "rtl" ? numBays - 1 - b : b;
+    const num = start + idx * step;
+    return String(num).padStart(2, "0");
+  });
+}
+
+/** Computes the number of bays and rows for a container yard block given its dimensions and optional row override. */
+export function computeBlockGrid(width: number, depth: number, containerRows?: number): { numBays: number; numRows: number } {
+  const numBays = Math.max(2, Math.min(30, Math.floor((width - 0.8) / BAY_PITCH)));
+  const autoRows = Math.max(1, Math.floor((depth - 1.4) / ROW_PITCH));
+  const numRows = containerRows !== undefined ? Math.max(1, Math.min(16, Math.round(containerRows))) : autoRows;
+  return { numBays, numRows };
+}
+
+export function buildContainers(customBlocks?: CustomContainerBlock[]): RenderedContainer[] {
   const blocksToUse = customBlocks || YARD_BLOCKS;
-  const out: Container[] = [];
+  const out: RenderedContainer[] = [];
   const rand = mulberry32(20931);
   for (const block of blocksToUse) {
     const isContainerZone =
@@ -74,59 +126,155 @@ export function buildContainers(customBlocks?: Array<{ id: string; category: Blo
       block.category === "reefer";
     if (!isContainerZone) continue;
 
+    const customBlock = block as CustomContainerBlock;
     const bw = block.width ?? (BLOCK_HALF_X * 2);
     const bd = block.depth ?? (BLOCK_HALF_Z * 2);
-    const numBays = Math.max(2, Math.min(18, Math.floor((bw - 2.5) / BAY_PITCH)));
-    const numRows = Math.max(2, Math.min(6, Math.floor((bd - 1.8) / ROW_PITCH)));
+    const { numBays, numRows } = computeBlockGrid(bw, bd, customBlock.containerRows);
+    const bayLabels = computeBayLabels(numBays, customBlock);
     const halfX = (numBays * BAY_PITCH) / 2;
     const halfZ = (numRows * ROW_PITCH) / 2;
+    const rotDeg = customBlock.rotation ?? 0;
+    const rotRad = (rotDeg * Math.PI) / 180;
+    const cosR = Math.cos(rotRad);
+    const sinR = Math.sin(rotRad);
     const isReefer = block.category === "reefer" || block.id === "CC0" || block.id === "C09";
-    const maxTiers = isReefer ? 2 : block.id.startsWith("M") ? 2 : 3;
 
-    for (let bay = 0; bay < numBays; bay++) {
-      for (let row = 0; row < numRows; row++) {
-        const isFeaturedStack = block.id === FEATURED_BLOCK_ID && bay === Math.floor(numBays / 2) && row === 1;
-        const noise = (rand() - 0.5) * 1.8;
-        let height = Math.round(block.fill * maxTiers + noise);
-        height = Math.max(0, Math.min(maxTiers, height));
-        if (isFeaturedStack) height = Math.max(height, 2);
+    // Edge rows (row 0 and row numRows-1) max 5 high; middle rows max 6 high
+    const rowMaxTier = (row: number) => (numRows > 2 && row > 0 && row < numRows - 1 ? 6 : 5);
+    const maxPossibleTiers = 6;
+    const occupied = Array.from({ length: numBays }, () =>
+      Array.from({ length: numRows }, () => Array<boolean>(maxPossibleTiers).fill(false)),
+    );
 
-        for (let tier = 0; tier < height; tier++) {
-          const isFeatured = isFeaturedStack && tier === 1;
-          const line = isFeatured ? LINES[0] : isReefer ? LINES[0] : LINES[Math.floor(rand() * LINES.length)];
-          const color = isReefer ? CONTAINER_COLORS.reefer : line.colors[Math.floor(rand() * line.colors.length)];
-          const serial = isFeatured ? "482019" : String(Math.floor(100000 + rand() * 899999));
-          const base = `${line.prefix}${serial}`;
-          const digit = isFeatured ? 7 : checkDigit(base);
-          const id = `${base}${digit}`;
-          const cargoList = isReefer ? REEFER_CARGO : block.category === "export" ? EXPORT_CARGO : IMPORT_CARGO;
-          const vesselPool = block.category === "export" ? EXPORT_VESSELS : IMPORT_VESSELS;
-          const customsRoll = rand();
-          const index = out.length;
-          const c: Container = {
-            index,
-            id,
-            code: `${line.prefix} ${serial} ${digit}`,
-            prefix: line.prefix,
-            line: line.line,
-            blockId: block.id,
-            bay: (bay + 1) * 2,
-            row: row + 1,
-            tier: tier + 1,
-            position: `${block.id}-${String((bay + 1) * 2).padStart(2, "0")}-${String(row + 1).padStart(2, "0")}-${tier + 1}`,
-            x: block.x - halfX + BAY_PITCH * (bay + 0.5),
-            y: CONTAINER_H * (tier + 0.5) + 0.02,
-            z: block.z - halfZ + ROW_PITCH * (row + 0.5),
-            color: isFeatured ? CONTAINER_COLORS.orange : color,
-            size: isReefer ? "40' RF" : rand() > 0.42 ? "40' HC" : "20' GP",
-            category: isReefer ? "reefer" : block.category === "dual_purpose" ? "export" : "import",
-            cargo: isFeatured ? "Electronic components" : cargoList[Math.floor(rand() * cargoList.length)],
-            weight: isFeatured ? 24600 : Math.round((8 + rand() * 20) * 10) * 100,
-            vesselId: isFeatured ? "seastar-07" : vesselPool[Math.floor(rand() * vesselPool.length)],
-            customs: isFeatured ? "Cleared" : customsRoll > 0.45 ? "Cleared" : customsRoll > 0.18 ? "Declaring" : "Inspection hold",
-            shipmentId: isFeatured ? "SHP-20931" : `SHP-${30000 + index}`,
-          };
-          out.push(c);
+    const pushContainer = (
+      bay: number,
+      row: number,
+      tier: number,
+      is40: boolean,
+      isFeatured: boolean,
+    ) => {
+      occupied[bay][row][tier] = true;
+      if (is40 && bay + 1 < numBays) {
+        occupied[bay + 1][row][tier] = true;
+      }
+
+      const bayLabel = bayLabels[bay] ?? String((bay + 1) * 2).padStart(2, "0");
+      const bayNum = parseInt(bayLabel, 10) || (bay + 1) * 2;
+      const line = isFeatured ? LINES[0] : isReefer ? LINES[0] : LINES[Math.floor(rand() * LINES.length)];
+      const color = isReefer ? CONTAINER_COLORS.reefer : line.colors[Math.floor(rand() * line.colors.length)];
+      const serial = isFeatured ? "482019" : String(Math.floor(100000 + rand() * 899999));
+      const base = `${line.prefix}${serial}`;
+      const digit = isFeatured ? 7 : checkDigit(base);
+      const id = `${base}${digit}`;
+      const cargoList = isReefer ? REEFER_CARGO : block.category === "export" ? EXPORT_CARGO : IMPORT_CARGO;
+      const vesselPool = block.category === "export" ? EXPORT_VESSELS : IMPORT_VESSELS;
+      const customsRoll = rand();
+      const index = out.length;
+
+      // 40' containers span 2 consecutive bays; 20' containers occupy 1 bay
+      const localX = is40
+        ? -halfX + BAY_PITCH * (bay + 1.0)
+        : -halfX + BAY_PITCH * (bay + 0.5);
+      const localZ = -halfZ + ROW_PITCH * (row + 0.5);
+      const worldX = block.x + (localX * cosR - localZ * sinR);
+      const worldZ = block.z + (localX * sinR + localZ * cosR);
+
+      out.push({
+        index,
+        id,
+        code: `${line.prefix} ${serial} ${digit}`,
+        prefix: line.prefix,
+        line: line.line,
+        blockId: block.id,
+        bay: bayNum,
+        row: row + 1,
+        tier: tier + 1,
+        position: `${block.id}-${bayLabel}-${String(row + 1).padStart(2, "0")}-${tier + 1}`,
+        x: worldX,
+        y: CONTAINER_H * (tier + 0.5) + 0.06,
+        z: worldZ,
+        rotY: -rotRad,
+        scaleX: is40 ? BAY_PITCH * 2 - 0.25 : 3.0,
+        color: isFeatured ? CONTAINER_COLORS.orange : color,
+        size: isReefer ? "40' RF" : is40 ? "40' HC" : "20' GP",
+        category: isReefer ? "reefer" : block.category === "dual_purpose" ? "export" : "import",
+        cargo: isFeatured ? "Electronic components" : cargoList[Math.floor(rand() * cargoList.length)],
+        weight: isFeatured ? 24600 : Math.round((8 + rand() * 20) * 10) * 100,
+        vesselId: isFeatured ? "seastar-07" : vesselPool[Math.floor(rand() * vesselPool.length)],
+        customs: isFeatured ? "Cleared" : customsRoll > 0.45 ? "Cleared" : customsRoll > 0.18 ? "Declaring" : "Inspection hold",
+        shipmentId: isFeatured ? "SHP-20931" : `SHP-${30000 + index}`,
+      });
+    };
+
+    const hasExplicitAssignment =
+      customBlock.assigned20Count !== undefined || customBlock.assigned40Count !== undefined;
+
+    if (hasExplicitAssignment) {
+      let rem40 = Math.max(0, Math.round(customBlock.assigned40Count ?? 0));
+      let rem20 = Math.max(0, Math.round(customBlock.assigned20Count ?? 0));
+      const designated40Set = new Set((customBlock.fortyFootBays ?? []).map((s) => s.trim()));
+
+      // 1. Place 40' containers in designated bays first (taking 2 bays each)
+      if (designated40Set.size > 0) {
+        for (let bay = 0; bay < numBays - 1 && rem40 > 0; bay++) {
+          if (!designated40Set.has(bayLabels[bay])) continue;
+          for (let row = 0; row < numRows && rem40 > 0; row++) {
+            const maxT = rowMaxTier(row);
+            for (let tier = 0; tier < maxT && rem40 > 0; tier++) {
+              if (!occupied[bay][row][tier] && !occupied[bay + 1][row][tier]) {
+                pushContainer(bay, row, tier, true, false);
+                rem40--;
+              }
+            }
+          }
+        }
+      }
+
+      // 2. Place remaining 40' containers across available 2-bay pairs
+      for (let tier = 0; tier < maxPossibleTiers && rem40 > 0; tier++) {
+        for (let row = 0; row < numRows && rem40 > 0; row++) {
+          if (tier >= rowMaxTier(row)) continue;
+          for (let bay = 0; bay < numBays - 1 && rem40 > 0; bay += 2) {
+            if (!occupied[bay][row][tier] && !occupied[bay + 1][row][tier]) {
+              pushContainer(bay, row, tier, true, false);
+              rem40--;
+            }
+          }
+        }
+      }
+
+      // 3. Place 20' containers in remaining single-bay slots
+      for (let tier = 0; tier < maxPossibleTiers && rem20 > 0; tier++) {
+        for (let row = 0; row < numRows && rem20 > 0; row++) {
+          if (tier >= rowMaxTier(row)) continue;
+          for (let bay = 0; bay < numBays && rem20 > 0; bay++) {
+            if (!occupied[bay][row][tier]) {
+              pushContainer(bay, row, tier, false, false);
+              rem20--;
+            }
+          }
+        }
+      }
+    } else {
+      // Default procedural fill respecting 5-high edges, 6-high middle, and 2-bay 40' containers
+      for (let bay = 0; bay < numBays; bay++) {
+        for (let row = 0; row < numRows; row++) {
+          const maxTiers = rowMaxTier(row);
+          const isFeaturedStack = block.id === FEATURED_BLOCK_ID && bay === Math.floor(numBays / 2) && row === 1;
+          const fillRatio = block.fill ?? 0.65;
+          const noise = (rand() - 0.5) * 1.6;
+          const minHeight = fillRatio >= 0.4 ? 1 : 0;
+          let height = Math.round(fillRatio * maxTiers + noise);
+          height = Math.max(minHeight, Math.min(maxTiers, height));
+          if (isFeaturedStack) height = Math.max(height, 2);
+
+          for (let tier = 0; tier < height; tier++) {
+            if (occupied[bay][row][tier]) continue;
+            const isFeatured = isFeaturedStack && tier === 1;
+            const wants40 = !isFeatured && (isReefer || rand() > 0.45);
+            const canFit40 = wants40 && bay + 1 < numBays && !occupied[bay + 1][row][tier];
+            pushContainer(bay, row, tier, canFit40, isFeatured);
+          }
         }
       }
     }

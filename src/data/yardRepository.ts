@@ -6,6 +6,8 @@
  */
 
 import { HIPG_YARD_BLOCKS, type HipgYardBlockDef } from "./hipgLayout";
+import { roadRepository } from "./roadRepository";
+import { resolveYardRoadOverlap } from "@/lib/yardRoadClearance";
 import type { YardBlock, BlockCategory } from "./types";
 import {
   type YardBlockConfig,
@@ -17,8 +19,8 @@ import {
   calculateYardMetrics,
 } from "./yardTypes";
 
-const STORAGE_KEY = "hipg_yard_management_v4";
-const STORAGE_VERSION = 4;
+const STORAGE_KEY = "hipg_yard_management_v9";
+const STORAGE_VERSION = 9;
 
 /** Maps legacy HIPG block category to new YardType & default capacity unit */
 function mapHipgCategory(category: string): { yardType: YardType; capacityUnit: CapacityUnit } {
@@ -53,6 +55,14 @@ function createSeedBlock(b: HipgYardBlockDef, index: number): YardBlockConfig {
   const occupiedCount = Math.round(totalCapacity * fillFactor);
   const metrics = calculateYardMetrics(totalCapacity, occupiedCount);
 
+    const w = b.provisionalPosition.approxWidth ?? (isRoRo ? 64 : 56);
+  const l = b.provisionalPosition.approxDepth ?? (isRoRo ? 24 : 12);
+  const safePos = resolveYardRoadOverlap(
+    { x: b.provisionalPosition.x, z: b.provisionalPosition.z },
+    { width: w, length: l, rotation: 0 },
+    roadRepository.getAll(),
+  );
+
   return {
     id: b.id,
     code: b.label || b.id,
@@ -64,12 +74,20 @@ function createSeedBlock(b: HipgYardBlockDef, index: number): YardBlockConfig {
     freeCapacity: metrics.freeCapacity,
     utilizationPercentage: metrics.utilizationPercentage,
     position: {
-      x: b.provisionalPosition.x,
-      z: b.provisionalPosition.z,
+      x: safePos.x,
+      z: safePos.z,
     },
     rotation: 0,
-    width: b.provisionalPosition.approxWidth ?? (isRoRo ? 64 : 56),
-    length: b.provisionalPosition.approxDepth ?? (isRoRo ? 24 : 12),
+    width: w,
+    length: l,
+    ...(yardType === "container" || yardType === "reefer"
+      ? {
+          containerRows: 6,
+          bayStart: 1,
+          bayStep: 2,
+          bayDirection: "rtl" as const,
+        }
+      : {}),
     status: metrics.utilizationPercentage >= 98 ? "full" : "active",
     notes: b.hasReefer ? "Equipped with reefer plug stations" : b.hasImdg ? "Certified for IMDG hazardous cargo" : undefined,
     isCustom: false,
@@ -186,6 +204,11 @@ class YardRepositoryImpl {
 
     const metrics = calculateYardMetrics(input.totalCapacity, input.occupiedCount);
 
+    const safeW = Math.max(5, input.width);
+    const safeL = Math.max(4, input.length);
+    const safeRot = input.rotation ?? 0;
+    const safePos = resolveYardRoadOverlap(input.position, { width: safeW, length: safeL, rotation: safeRot }, roadRepository.getAll());
+
     const newYard: YardBlockConfig = {
       ...input,
       id,
@@ -195,9 +218,10 @@ class YardRepositoryImpl {
       occupiedCount: metrics.occupiedCount,
       freeCapacity: metrics.freeCapacity,
       utilizationPercentage: metrics.utilizationPercentage,
-      width: Math.max(5, input.width),
-      length: Math.max(4, input.length),
-      rotation: input.rotation ?? 0,
+      position: { x: safePos.x, z: safePos.z },
+      width: safeW,
+      length: safeL,
+      rotation: safeRot,
       status: input.status || (metrics.utilizationPercentage >= 98 ? "full" : "active"),
       isCustom: true,
       createdAt: new Date().toISOString(),
@@ -229,14 +253,20 @@ class YardRepositoryImpl {
     const occupied = updates.occupiedCount !== undefined ? updates.occupiedCount : current.occupiedCount;
     const metrics = calculateYardMetrics(totalCap, occupied);
 
+    const nextW = updates.width ? Math.max(5, updates.width) : current.width;
+    const nextL = updates.length ? Math.max(4, updates.length) : current.length;
+    const nextRot = updates.rotation !== undefined ? updates.rotation : current.rotation;
+    const rawPos = updates.position ? { ...updates.position } : current.position;
+    const safePos = resolveYardRoadOverlap(rawPos, { width: nextW, length: nextL, rotation: nextRot }, roadRepository.getAll());
+
     const updated: YardBlockConfig = {
       ...current,
       ...updates,
       ...metrics,
-      position: updates.position ? { ...updates.position } : current.position,
-      width: updates.width ? Math.max(5, updates.width) : current.width,
-      length: updates.length ? Math.max(4, updates.length) : current.length,
-      rotation: updates.rotation !== undefined ? updates.rotation : current.rotation,
+      position: { x: safePos.x, z: safePos.z },
+      width: nextW,
+      length: nextL,
+      rotation: nextRot,
       updatedAt: new Date().toISOString(),
     };
 

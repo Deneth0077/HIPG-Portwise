@@ -1,9 +1,8 @@
 import { memo } from "react";
 import {
+  ChevronDown,
   Eye,
   Hammer,
-  RotateCcw,
-  RotateCw,
   Save,
   Sliders,
   Undo2,
@@ -16,13 +15,10 @@ import {
 import { useInteractiveTwin, TwinInteractionMode } from "@/state/InteractiveTwinProvider";
 import { cn } from "@/lib/utils";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,143 +58,133 @@ export const TwinModeToolbar = memo(function TwinModeToolbar() {
     { id: "build", label: "Build", icon: Hammer, badge: "Add Infrastructure", shortcut: "3" },
   ];
 
+  const activeMode = MODES.find((m) => m.id === mode) ?? MODES[0];
+
   return (
     <>
-      <div className="pointer-events-auto flex items-center gap-1.5 rounded-[12px] border border-hairline/80 bg-paper/95 p-1 shadow-panel backdrop-blur-md">
-        {/* Mode Switcher Segmented Control */}
-        <div className="flex items-center gap-0.5 rounded-[9px] bg-sand/60 p-0.5">
-          {MODES.map((m) => {
-            const isActive = mode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMode(m.id)}
-                title={`${m.label} Mode (Press '${m.shortcut}')`}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-[7px] px-2.5 py-1 text-[12px] font-bold transition-all",
-                  isActive
-                    ? "bg-signal text-white shadow-xs"
-                    : "text-ink/80 hover:bg-paper hover:text-ink"
-                )}
-              >
-                <m.icon className="h-3.5 w-3.5 shrink-0" />
-                <span>{m.label}</span>
-                <span
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className={cn(
+              "pointer-events-auto flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] font-bold shadow-xs transition-all",
+              mode === "view"
+                ? "border-hairline bg-paper text-ink hover:bg-sand"
+                : "border-signal bg-signal text-white hover:bg-signal/90"
+            )}
+            title="Twin Mode & Tools (View / Edit / Build)"
+          >
+            <activeMode.icon className="h-4 w-4 shrink-0" />
+            <span>{activeMode.label}</span>
+            <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+          </button>
+        </PopoverTrigger>
+
+        <PopoverContent align="start" className="w-[290px] p-3 space-y-3 rounded-[14px] border-hairline bg-paper/95 shadow-panel backdrop-blur-md">
+          {/* Mode Switcher */}
+          <div>
+            <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate mb-1.5">
+              Interaction Mode
+            </p>
+            <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-sand/70 p-1">
+              {MODES.map((m) => {
+                const isActive = mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMode(m.id)}
+                    title={`${m.label} Mode (Press '${m.shortcut}')`}
+                    className={cn(
+                      "flex items-center justify-center gap-1 rounded-[7px] px-2 py-1.5 text-[12px] font-bold transition-all",
+                      isActive
+                        ? "bg-signal text-white shadow-xs"
+                        : "text-ink/80 hover:bg-paper hover:text-ink"
+                    )}
+                  >
+                    <m.icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{m.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Grid Snapping */}
+          <div>
+            <p className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-slate mb-1.5">
+              <Grid className="h-3 w-3" /> Grid Snapping
+            </p>
+            <div className="grid grid-cols-4 gap-1 font-mono text-[11px]">
+              {[
+                { val: 0, label: "Free" },
+                { val: 1, label: "1m" },
+                { val: 5, label: "5m" },
+                { val: 10, label: "10m" },
+              ].map((g) => (
+                <button
+                  key={g.val}
+                  type="button"
+                  onClick={() => setSnapGrid(g.val)}
                   className={cn(
-                    "ml-0.5 rounded px-1 py-0.2 font-mono text-[9px] font-semibold uppercase",
-                    isActive ? "bg-white/20 text-white" : "bg-sand text-slate"
+                    "flex items-center justify-center gap-1 rounded-[7px] border py-1 font-bold transition-colors",
+                    snapGrid === g.val
+                      ? "border-signal bg-signal-soft text-signal"
+                      : "border-hairline bg-paper text-ink hover:bg-sand"
                   )}
                 >
-                  {m.shortcut}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  {snapGrid === g.val && <Check className="h-3 w-3" />}
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-        <div className="h-5 w-[1px] bg-hairline" />
-
-        {/* Grid Snapping Selector */}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            type="button"
-            className="flex items-center gap-1.5 rounded-[7px] px-2 py-1 text-[12px] font-semibold text-ink/80 hover:bg-sand transition-colors"
-            title="Grid Snapping Precision"
-          >
-            <Grid className="h-3.5 w-3.5 text-slate" />
-            <span className="font-mono text-[11px] font-bold">
-              {snapGrid === 0 ? "Free" : `${snapGrid}m`}
-            </span>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40">
-            <DropdownMenuLabel className="text-[11px] text-slate uppercase">
-              Grid Snapping
-            </DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => setSnapGrid(0)} className="font-medium text-[12px]">
-              Free Positioning (0m)
-              {snapGrid === 0 && <Check className="ml-auto h-3.5 w-3.5 text-signal" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setSnapGrid(1)} className="font-medium text-[12px]">
-              Fine Grid (1m)
-              {snapGrid === 1 && <Check className="ml-auto h-3.5 w-3.5 text-signal" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setSnapGrid(5)} className="font-medium text-[12px]">
-              Medium Grid (5m)
-              {snapGrid === 5 && <Check className="ml-auto h-3.5 w-3.5 text-signal" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setSnapGrid(10)} className="font-medium text-[12px]">
-              Coarse Grid (10m)
-              {snapGrid === 10 && <Check className="ml-auto h-3.5 w-3.5 text-signal" />}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <div className="h-5 w-[1px] bg-hairline" />
-
-        {/* Undo & Redo Controls */}
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={undo}
-            disabled={undoStack.length === 0}
-            title={
-              undoStack.length > 0
-                ? `Undo: ${undoStack[undoStack.length - 1].description} (Ctrl+Z)`
-                : "Undo (Ctrl+Z)"
-            }
-            className={cn(
-              "grid h-7 w-7 place-items-center rounded-[7px] transition-colors",
-              undoStack.length > 0
-                ? "text-ink hover:bg-sand"
-                : "text-slate/40 cursor-not-allowed"
-            )}
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={redo}
-            disabled={redoStack.length === 0}
-            title={
-              redoStack.length > 0
-                ? `Redo: ${redoStack[redoStack.length - 1].description} (Ctrl+Y)`
-                : "Redo (Ctrl+Y)"
-            }
-            className={cn(
-              "grid h-7 w-7 place-items-center rounded-[7px] transition-colors",
-              redoStack.length > 0
-                ? "text-ink hover:bg-sand"
-                : "text-slate/40 cursor-not-allowed"
-            )}
-          >
-            <Redo2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div className="h-5 w-[1px] bg-hairline" />
-
-        {/* Save Layout Action */}
-        <button
-          type="button"
-          onClick={saveLayout}
-          title="Save layout changes to browser persistence"
-          className="flex items-center gap-1.5 rounded-[7px] bg-sand px-2.5 py-1 text-[12px] font-bold text-ink hover:bg-hairline transition-colors"
-        >
-          <Save className="h-3.5 w-3.5 text-signal" />
-          <span className="hidden sm:inline">Save</span>
-        </button>
-
-        {/* Reset Layout Action */}
-        <button
-          type="button"
-          onClick={() => setIsResetConfirmOpen(true)}
-          title="Reset digital twin to HIPG baseline standards"
-          className="grid h-7 w-7 place-items-center rounded-[7px] text-slate hover:bg-sand hover:text-brick transition-colors"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-        </button>
-      </div>
+          {/* History & Persistence Actions */}
+          <div className="flex items-center gap-1.5 border-t border-hairline/70 pt-2.5">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={undoStack.length === 0}
+              title="Undo (Ctrl+Z)"
+              className={cn(
+                "grid h-8 w-8 place-items-center rounded-[8px] border border-hairline transition-colors",
+                undoStack.length > 0 ? "bg-paper text-ink hover:bg-sand" : "bg-sand/40 text-slate/40 cursor-not-allowed"
+              )}
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={redo}
+              disabled={redoStack.length === 0}
+              title="Redo (Ctrl+Y)"
+              className={cn(
+                "grid h-8 w-8 place-items-center rounded-[8px] border border-hairline transition-colors",
+                redoStack.length > 0 ? "bg-paper text-ink hover:bg-sand" : "bg-sand/40 text-slate/40 cursor-not-allowed"
+              )}
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={saveLayout}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-[8px] bg-ink py-1.5 text-[12px] font-bold text-paper hover:bg-ink/90 transition-colors"
+            >
+              <Save className="h-3.5 w-3.5 text-signal" />
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsResetConfirmOpen(true)}
+              title="Reset to baseline"
+              className="grid h-8 w-8 place-items-center rounded-[8px] border border-hairline text-slate hover:bg-brick-soft hover:text-brick transition-colors"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </PopoverContent>
+      </Popover>
 
       {/* Reset Confirmation Dialog */}
       <AlertDialog open={isResetConfirmOpen} onOpenChange={setIsResetConfirmOpen}>

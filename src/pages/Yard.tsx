@@ -34,7 +34,7 @@ import { CAPACITY_UNIT_LABELS, YARD_TYPE_LABELS, type YardBlockConfig } from "@/
 
 const nf = new Intl.NumberFormat("en-US");
 
-function YardList() {
+function YardList({ onClose }: { onClose?: () => void }) {
   const { filteredYards, selectedYardId, selectYard, focusOnYard, openEditModal } = useYardManagement();
   const { setHovered } = usePort();
   const navigate = useNavigate();
@@ -42,7 +42,7 @@ function YardList() {
   return (
     <Panel className="flex min-h-0 flex-col p-3.5 space-y-3" aria-label="HIPG Yard Management">
       {/* Top Capacity Dashboard */}
-      <CapacityDashboard />
+      <CapacityDashboard onClose={onClose} />
 
       {/* Yard Blocks List Header */}
       <div className="flex items-center justify-between border-t border-hairline/70 pt-2.5 px-0.5 text-[12px]">
@@ -219,11 +219,24 @@ export default function Yard() {
   const { blockId } = useParams();
   const [params] = useSearchParams();
   const cId = params.get("c");
+  const typeParam = params.get("type");
   const container = cId ? containerById(cId) : undefined;
 
-  const { yards, selectedYard, selectYard } = useYardManagement();
-  const { setPageSelection, setView } = usePort();
+  const { yards, selectedYard, selectYard, setTypeFilter } = useYardManagement();
+  const { setPageSelection, setView, setYardFilter } = usePort();
   const navigate = useNavigate();
+  const [isLeftOpen, setIsLeftOpen] = useState(true);
+
+  // Sync URL ?type=roro | ?type=container with yard filters
+  useEffect(() => {
+    if (typeParam === "roro" || typeParam === "container") {
+      setTypeFilter(typeParam);
+      setYardFilter(typeParam);
+    } else {
+      setTypeFilter("all");
+      setYardFilter("all");
+    }
+  }, [typeParam, setTypeFilter, setYardFilter]);
 
   // Sync route param with selection
   useEffect(() => {
@@ -250,7 +263,7 @@ export default function Yard() {
       yard={activeYard}
       onClose={() => {
         selectYard(null);
-        navigate("/yard");
+        navigate(typeParam ? `/yard?type=${typeParam}` : "/yard");
       }}
     />
   ) : undefined;
@@ -259,7 +272,20 @@ export default function Yard() {
     <>
       <HudLayout
         wideLeft
-        left={<YardList />}
+        left={
+          isLeftOpen ? (
+            <YardList onClose={() => setIsLeftOpen(false)} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsLeftOpen(true)}
+              className="pointer-events-auto flex w-fit items-center gap-2 rounded-[12px] border border-hairline bg-paper/95 px-3.5 py-2 text-[12.5px] font-bold text-ink shadow-panel hover:bg-sand transition-colors"
+            >
+              <Layers className="h-4 w-4 text-signal" />
+              Show {typeParam === "roro" ? "RoRo" : typeParam === "container" ? "Container" : "Yard"} Panel
+            </button>
+          )
+        }
         right={right}
         sheetOrder={["right", "left"]}
       />

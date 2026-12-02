@@ -108,6 +108,7 @@ export function HudLayout({ left, right, bottom, bottomLeft, wideLeft, sheetOrde
   }
 
   const fade = cn("transition-[opacity,transform,visibility] duration-300", hidden && "invisible opacity-0");
+  const rightContent = inspector ?? right;
   return (
     <div className={cn("pointer-events-none absolute inset-x-0 top-[var(--hud-top)] z-20 flex flex-col gap-3 p-4", hidden ? "bottom-0" : "bottom-[calc(76px+var(--sab))]")}>
       <div className="flex min-h-0 flex-1 flex-row gap-3">
@@ -115,11 +116,18 @@ export function HudLayout({ left, right, bottom, bottomLeft, wideLeft, sheetOrde
           <div className="scroll-thin flex min-h-0 flex-col gap-3 overflow-y-auto">{left}</div>
           {bottomLeft ? <div>{bottomLeft}</div> : null}
         </div>
-        <div className="min-h-0 flex-1" />
-        <div className="flex min-h-0 w-[380px] shrink-0 flex-col items-end justify-between gap-3">
-          <div className={cn("scroll-thin flex max-h-full min-h-0 w-full flex-col gap-3 overflow-y-auto", fade, hidden && "translate-x-6")}>{inspector ?? right}</div>
-          <CameraRail />
+        <div className="flex min-h-0 flex-1 items-end justify-end">
+          {rightContent ? <CameraRail /> : null}
         </div>
+        {rightContent ? (
+          <div className="flex min-h-0 w-[380px] shrink-0 flex-col items-end">
+            <div className={cn("scroll-thin flex max-h-full min-h-0 w-full flex-col gap-3 overflow-y-auto", fade, hidden && "translate-x-6")}>{rightContent}</div>
+          </div>
+        ) : (
+          <div className="flex min-h-0 shrink-0 flex-col items-end justify-end">
+            <CameraRail />
+          </div>
+        )}
       </div>
       {bottom && !hidden ? <div className="shrink-0">{bottom}</div> : null}
     </div>

@@ -28,6 +28,14 @@ export interface YardBlockConfig {
   rotation: number; // in degrees (0 to 360)
   width: number; // width in scene units / meters
   length: number; // length (depth) in scene units / meters
+  containerRows?: number; // number of container rows across depth (default 6 for container yards)
+  bayStart?: number; // starting bay number (default 1)
+  bayStep?: number; // step between bay numbers (default 2 -> 01, 03, 05...)
+  bayDirection?: "ltr" | "rtl"; // bay numbering direction (default "rtl" -> ...05, 03, 01)
+  customBayLabels?: string[]; // optional custom bay labels per bay index
+  assigned20Count?: number; // user-assigned 20' container count
+  assigned40Count?: number; // user-assigned 40' container count (each uses 2 bay spaces)
+  fortyFootBays?: string[]; // optional bay labels designated for 40' containers
   polygonBoundary?: Array<[number, number]>; // optional polygon boundary for irregular shapes
   status: YardStatus;
   notes?: string;

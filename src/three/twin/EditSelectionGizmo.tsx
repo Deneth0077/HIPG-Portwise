@@ -29,6 +29,15 @@ export const EditSelectionGizmo = memo(function EditSelectionGizmo() {
   const roadMgr = useRoadManagement();
 
   const isDragging = useRef(false);
+  const isResizing = useRef(false);
+  const resizeAnchor = useRef<{
+    sx: number;
+    sz: number;
+    anchorX: number;
+    anchorZ: number;
+    rotRad: number;
+    rotDeg: number;
+  } | null>(null);
   const dragOffset = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
   const startDragPos = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
 
@@ -37,10 +46,10 @@ export const EditSelectionGizmo = memo(function EditSelectionGizmo() {
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const intersectionPoint = useRef(new THREE.Vector3());
 
-  // Listen to window pointer events when dragging selected object
+  // Listen to window pointer events when dragging or resizing selected object
   useEffect(() => {
     const onWindowPointerMove = (e: PointerEvent) => {
-      if (!isDragging.current || !selectedObject) return;
+      if ((!isDragging.current && !isResizing.current) || !selectedObject) return;
 
       const rect = gl.domElement.getBoundingClientRect();
       const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -49,6 +58,41 @@ export const EditSelectionGizmo = memo(function EditSelectionGizmo() {
       raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
       if (raycaster.ray.intersectPlane(groundPlane, intersectionPoint.current)) {
         const pt = intersectionPoint.current;
+
+        if (isResizing.current && resizeAnchor.current) {
+          const { sx, sz, anchorX, anchorZ, rotRad, rotDeg } = resizeAnchor.current;
+          const cosR = Math.cos(rotRad);
+          const sinR = Math.sin(rotRad);
+          const dxW = pt.x - anchorX;
+          const dzW = pt.z - anchorZ;
+          const relX = dxW * cosR + dzW * sinR;
+          const relZ = -dxW * sinR + dzW * cosR;
+
+          const minW = selectedObject.category === "road" ? 4 : 6;
+          const minL = selectedObject.category === "road" ? 3 : 6;
+          const rawW = Math.max(minW, sx * relX);
+          const rawL = Math.max(minL, sz * relZ);
+          const newW = Math.round(rawW * 2) / 2;
+          const newL = Math.round(rawL * 2) / 2;
+
+          const cLx = sx * (newW / 2);
+          const cLz = sz * (newL / 2);
+          const newCx = Math.round((anchorX + (cLx * cosR - cLz * sinR)) * 10) / 10;
+          const newCz = Math.round((anchorZ + (cLx * sinR + cLz * cosR)) * 10) / 10;
+
+          if (selectedObject.category === "road") {
+            roadMgr.setDraftPosition({ x: newCx, z: newCz });
+            roadMgr.setDraftDimensions({ width: newW, depth: newL, rotation: rotDeg });
+          } else if (selectedObject.category === "yard") {
+            yardMgr.setDraftPosition({ x: newCx, z: newCz });
+            yardMgr.setDraftDimensions({ width: newW, length: newL, rotation: rotDeg });
+          } else if (selectedObject.category === "building") {
+            bldMgr.setDraftPosition({ x: newCx, z: newCz });
+            bldMgr.setDraftDimensions({ width: newW, depth: newL, rotation: rotDeg });
+          }
+          return;
+        }
+
         let newX = pt.x - dragOffset.current.x;
         let newZ = pt.z - dragOffset.current.z;
 
@@ -80,8 +124,10 @@ export const EditSelectionGizmo = memo(function EditSelectionGizmo() {
     };
 
     const onWindowPointerUp = () => {
-      if (isDragging.current) {
+      if (isDragging.current || isResizing.current) {
         isDragging.current = false;
+        isResizing.current = false;
+        resizeAnchor.current = null;
         if (cameraApi.current) cameraApi.current.enabled = true;
         document.body.style.cursor = "";
 
@@ -185,20 +231,57 @@ export const EditSelectionGizmo = memo(function EditSelectionGizmo() {
         ))}
       </group>
 
-      {/* 3. 4 Corner Handles */}
-      {[
-        [-width / 2 - 1.2, -length / 2 - 1.2],
-        [width / 2 + 1.2, -length / 2 - 1.2],
-        [-width / 2 - 1.2, length / 2 + 1.2],
-        [width / 2 + 1.2, length / 2 + 1.2],
-      ].map(([cx, cz], i) => (
-        <group key={`corner-${i}`} position={[cx, 0.13, cz]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[1.8, 1.8]} />
-            <meshBasicMaterial color={ringColor} depthWrite={false} />
-          </mesh>
-        </group>
-      ))}
+      {/* 3. 4 Interactive Corner Resize Handles */}
+      {([
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ] as Array<[number, number]>).map(([sx, sz], i) => {
+        const cx = sx * (width / 2 + 1.2);
+        const cz = sz * (length / 2 + 1.2);
+        const canResize = category === "road" || (isEditMode && (category === "yard" || category === "building"));
+        return (
+          <group key={`corner-${i}`} position={[cx, 0.14, cz]}>
+            <mesh
+              rotation={[-Math.PI / 2, 0, 0]}
+              onPointerDown={(e) => {
+                if (!canResize) return;
+                e.stopPropagation();
+                const cosR = Math.cos(rotRad);
+                const sinR = Math.sin(rotRad);
+                const oppLx = -sx * (width / 2);
+                const oppLz = -sz * (length / 2);
+                isResizing.current = true;
+                resizeAnchor.current = {
+                  sx,
+                  sz,
+                  anchorX: position.x + (oppLx * cosR - oppLz * sinR),
+                  anchorZ: position.z + (oppLx * sinR + oppLz * cosR),
+                  rotRad,
+                  rotDeg: rotation,
+                };
+                if (cameraApi.current) cameraApi.current.enabled = false;
+                document.body.style.cursor = sx * sz > 0 ? "nwse-resize" : "nesw-resize";
+              }}
+              onPointerOver={(e) => {
+                if (canResize) {
+                  e.stopPropagation();
+                  document.body.style.cursor = sx * sz > 0 ? "nwse-resize" : "nesw-resize";
+                }
+              }}
+              onPointerOut={() => {
+                if (!isResizing.current && !isDragging.current) {
+                  document.body.style.cursor = "";
+                }
+              }}
+            >
+              <planeGeometry args={[2.2, 2.2]} />
+              <meshBasicMaterial color={ringColor} depthWrite={false} />
+            </mesh>
+          </group>
+        );
+      })}
 
       {/* 4. Directional Front Facing Marker */}
       <group position={[0, 0.14, -length / 2 - 2.8]}>

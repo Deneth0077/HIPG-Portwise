@@ -3,10 +3,10 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
 import { Outlines, Text } from "@react-three/drei";
-import { CONTAINERS, containerById, buildContainers } from "@/data/containers";
+import { CONTAINERS, containerById, buildContainers, computeBayLabels, computeBlockGrid } from "@/data/containers";
 import type { BlockCategory } from "@/data/types";
 import { YARD_BLOCKS, blockById } from "@/data/port";
-import { BLOCK_HALF_X, BLOCK_HALF_Z, COLORS, CONTAINER_COLORS } from "@/data/layout";
+import { BAY_PITCH, BLOCK_HALF_X, BLOCK_HALF_Z, COLORS, CONTAINER_COLORS, ROW_PITCH } from "@/data/layout";
 import { selKey, usePort } from "@/state/PortProvider";
 import { sceneRegistry, simT } from "@/sim/simStore";
 import { haptic } from "@/lib/haptics";
@@ -39,6 +39,7 @@ export function YardContainers() {
         const posZ = isSel && draftPosition ? draftPosition.z : y.position.z;
         const w = isSel && draftDimensions ? draftDimensions.width : y.width;
         const l = isSel && draftDimensions ? draftDimensions.length : y.length;
+        const rot = isSel && draftDimensions ? draftDimensions.rotation : y.rotation;
         return {
           id: y.id,
           category: (y.yardType === "reefer" ? "reefer" : y.yardType === "dual_purpose" ? "dual_purpose" : "container") as BlockCategory,
@@ -46,6 +47,15 @@ export function YardContainers() {
           z: posZ,
           width: w,
           depth: l,
+          rotation: rot,
+          containerRows: y.containerRows,
+          bayStart: y.bayStart,
+          bayStep: y.bayStep,
+          bayDirection: y.bayDirection,
+          customBayLabels: y.customBayLabels,
+          assigned20Count: y.assigned20Count,
+          assigned40Count: y.assigned40Count,
+          fortyFootBays: y.fortyFootBays,
           fill: y.totalCapacity > 0 ? y.occupiedCount / y.totalCapacity : 0.6,
         };
       });
@@ -59,7 +69,8 @@ export function YardContainers() {
     const o = new THREE.Object3D();
     activeContainers.forEach((c, i) => {
       o.position.set(c.x, c.y, c.z);
-      o.scale.set(3.0, 1.25, 1.3);
+      o.rotation.set(0, c.rotY ?? 0, 0);
+      o.scale.set(c.scaleX ?? 3.0, 1.25, 1.3);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
     });
@@ -174,12 +185,18 @@ interface IndustrialYardApronProps {
   isSel: boolean;
   isHover: boolean;
   statusColor: string;
+  containerRows?: number;
+  bayStart?: number;
+  bayStep?: number;
+  bayDirection?: "ltr" | "rtl";
+  customBayLabels?: string[];
 }
 
 /**
  * Realistic 3D Industrial Yard Apron
  * Renders heavy-duty concrete/asphalt apron slabs, precast expansion joints,
- * hazard perimeter lines, safety steel corner bollards, and ground stencil codes.
+ * container bay/row ground markings with bay numbers, hazard perimeter lines,
+ * safety steel corner bollards, and ground stencil codes.
  */
 function IndustrialYardApron({
   width,
@@ -191,10 +208,16 @@ function IndustrialYardApron({
   isSel,
   isHover,
   statusColor,
+  containerRows,
+  bayStart,
+  bayStep,
+  bayDirection,
+  customBayLabels,
 }: IndustrialYardApronProps) {
   const isRoRo = yardType === "roro";
   const isCustoms = yardType === "customs";
   const isReefer = yardType === "reefer";
+  const isContainerBlock = yardType === "container" || yardType === "reefer" || yardType === "dual_purpose";
 
   const concreteColor = isRoRo
     ? "#1E242C"
@@ -210,6 +233,18 @@ function IndustrialYardApron({
   const jointSpacing = 6.0;
   const numJointsX = Math.max(0, Math.floor(width / jointSpacing) - 1);
   const numJointsZ = Math.max(0, Math.floor(length / jointSpacing) - 1);
+
+  // Container bay & row grid calculation
+  const { numBays, numRows } = useMemo(
+    () => (isContainerBlock ? computeBlockGrid(width, length, containerRows) : { numBays: 0, numRows: 0 }),
+    [isContainerBlock, width, length, containerRows],
+  );
+  const bayLabels = useMemo(
+    () => (isContainerBlock ? computeBayLabels(numBays, { bayStart, bayStep, bayDirection, customBayLabels }) : []),
+    [isContainerBlock, numBays, bayStart, bayStep, bayDirection, customBayLabels],
+  );
+  const gridW = numBays * BAY_PITCH;
+  const gridD = numRows * ROW_PITCH;
 
   // 4 Corner Safety Bollards
   const inset = 0.8;
@@ -238,7 +273,7 @@ function IndustrialYardApron({
           {Array.from({ length: numJointsX }, (_, i) => {
             const x = -width / 2 + (i + 1) * jointSpacing;
             return (
-              <mesh key={`jx-${i}`} rotation={[-Math.PI / 2, 0, 0]}>
+              <mesh key={`jx-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0, 0]}>
                 <planeGeometry args={[0.06, length - 0.4]} />
                 <meshBasicMaterial color="#94A3B8" depthWrite={false} />
               </mesh>
@@ -247,10 +282,77 @@ function IndustrialYardApron({
           {Array.from({ length: numJointsZ }, (_, i) => {
             const z = -length / 2 + (i + 1) * jointSpacing;
             return (
-              <mesh key={`jz-${i}`} rotation={[-Math.PI / 2, 0, 0]}>
+              <mesh key={`jz-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, z]}>
                 <planeGeometry args={[width - 0.4, 0.06]} />
                 <meshBasicMaterial color="#94A3B8" depthWrite={false} />
               </mesh>
+            );
+          })}
+        </group>
+      )}
+
+      {/* 2B. Container Bay & Row Slot Markings + Painted Bay Numbers */}
+      {isContainerBlock && numBays > 0 && numRows > 0 && (
+        <group position={[0, padHeight + 0.003, 0]}>
+          {/* Bay divider lines (running across rows) */}
+          {Array.from({ length: numBays + 1 }, (_, b) => {
+            const x = -gridW / 2 + b * BAY_PITCH;
+            return (
+              <mesh key={`bay-line-${b}`} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0, 0]}>
+                <planeGeometry args={[0.07, gridD]} />
+                <meshBasicMaterial color="#475569" transparent opacity={0.65} depthWrite={false} />
+              </mesh>
+            );
+          })}
+
+          {/* Row divider lines (running along bays) */}
+          {Array.from({ length: numRows + 1 }, (_, r) => {
+            const z = -gridD / 2 + r * ROW_PITCH;
+            return (
+              <mesh key={`row-line-${r}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, z]}>
+                <planeGeometry args={[gridW, 0.06]} />
+                <meshBasicMaterial color="#64748B" transparent opacity={0.55} depthWrite={false} />
+              </mesh>
+            );
+          })}
+
+          {/* Painted Bay Numbers along front (south) edge so they are always visible */}
+          {bayLabels.map((lbl, b) => {
+            const bx = -gridW / 2 + BAY_PITCH * (b + 0.5);
+            const bz = gridD / 2 + 0.62;
+            return (
+              <Text
+                key={`bay-lbl-${b}`}
+                font={FONT_URL}
+                fontSize={0.92}
+                color="#0F172A"
+                position={[bx, 0.006, bz]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                anchorX="center"
+                anchorY="middle"
+              >
+                {lbl}
+              </Text>
+            );
+          })}
+
+          {/* Painted Row Numbers along west edge */}
+          {Array.from({ length: numRows }, (_, r) => {
+            const rz = -gridD / 2 + ROW_PITCH * (r + 0.5);
+            const rx = -gridW / 2 - 0.55;
+            return (
+              <Text
+                key={`row-lbl-${r}`}
+                font={FONT_URL}
+                fontSize={0.62}
+                color="#475569"
+                position={[rx, 0.004, rz]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                anchorX="center"
+                anchorY="middle"
+              >
+                {String(r + 1)}
+              </Text>
             );
           })}
         </group>
@@ -415,7 +517,7 @@ export function YardBlocks() {
             position={[posX, 0, posZ]}
             rotation={[0, -rotRad, 0]}
           >
-            {/* 1. Realistic 3D Industrial Yard Apron (Concrete/Asphalt slab, expansion joints, hazard borders, bollards) */}
+            {/* 1. Realistic 3D Industrial Yard Apron (Concrete/Asphalt slab, expansion joints, bay markings, hazard borders, bollards) */}
             <IndustrialYardApron
               width={width}
               length={length}
@@ -426,6 +528,11 @@ export function YardBlocks() {
               isSel={isSel}
               isHover={isHover}
               statusColor={statusColor}
+              containerRows={b.containerRows}
+              bayStart={b.bayStart}
+              bayStep={b.bayStep}
+              bayDirection={b.bayDirection}
+              customBayLabels={b.customBayLabels}
             />
 
             {/* 2. Clickable & Draggable Ground Interaction Layer */}
@@ -489,17 +596,30 @@ export function YardBlocks() {
   );
 }
 
-/** Rubber-tyred gantry crane that shuttles along a yard block. */
+/** Rubber-tyred gantry crane that shuttles along a yard block, aligned to its live row count & dimensions. */
 export function YardCrane({ blockId, phase }: { blockId: string; phase: number }) {
-  const block = blockById(blockId);
+  const { yards, selectedYardId, draftPosition, draftDimensions } = useYardManagement();
+  const liveYard = yards.find((y) => y.id === blockId);
+  const fallbackBlock = blockById(blockId);
+
+  const isSel = selectedYardId === blockId;
+  const baseX = isSel && draftPosition ? draftPosition.x : (liveYard?.position.x ?? fallbackBlock?.x ?? 0);
+  const baseZ = isSel && draftPosition ? draftPosition.z : (liveYard?.position.z ?? fallbackBlock?.z ?? 0);
+  const blockW = isSel && draftDimensions ? draftDimensions.width : (liveYard?.width ?? fallbackBlock?.width ?? BLOCK_HALF_X * 2);
+  const blockL = isSel && draftDimensions ? draftDimensions.length : (liveYard?.length ?? fallbackBlock?.depth ?? BLOCK_HALF_Z * 2);
+  const rotDeg = isSel && draftDimensions ? draftDimensions.rotation : (liveYard?.rotation ?? 0);
+  const rotRad = (rotDeg * Math.PI) / 180;
+
+  const { numBays, numRows } = computeBlockGrid(blockW, blockL, liveYard?.containerRows);
+  const halfX = (numBays * BAY_PITCH) / 2;
+  const halfZ = (numRows * ROW_PITCH) / 2;
+  const span = halfZ + 0.72;
+  const H = 9.8;
+
   const root = useRef<THREE.Group>(null);
   const trolley = useRef<THREE.Group>(null);
   const hook = useRef<THREE.Group>(null);
   const cable = useRef<THREE.Mesh>(null);
-  const halfX = (block?.width ?? (BLOCK_HALF_X * 2)) / 2;
-  const halfZ = (block?.depth ?? (BLOCK_HALF_Z * 2)) / 2;
-  const span = halfZ + 1.2;
-  const H = 7.6;
   const color = useMemo(() => [CONTAINER_COLORS.navy, CONTAINER_COLORS.moss, CONTAINER_COLORS.brick][Math.floor(phase) % 3], [phase]);
 
   useEffect(() => {
@@ -511,19 +631,23 @@ export function YardCrane({ blockId, phase }: { blockId: string; phase: number }
   }, [blockId]);
 
   useFrame(() => {
-    if (!block || !root.current || !trolley.current || !hook.current || !cable.current) return;
+    if (!root.current || !trolley.current || !hook.current || !cable.current) return;
     const t = simT() * 0.12 + phase;
-    root.current.position.x = block.x + Math.sin(t) * Math.max(1, halfX - 4);
-    trolley.current.position.z = Math.sin(t * 2.3) * Math.max(0.5, halfZ - 1.2);
+    const travel = Math.sin(t) * Math.max(1, halfX - 2.5);
+    const cosR = Math.cos(rotRad);
+    const sinR = Math.sin(rotRad);
+    root.current.position.x = baseX + travel * cosR;
+    root.current.position.z = baseZ + travel * sinR;
+    trolley.current.position.z = Math.sin(t * 2.3) * Math.max(0.4, halfZ - ROW_PITCH * 0.5);
     const drop = (Math.sin(t * 5.1) * 0.5 + 0.5) * 3.2;
     hook.current.position.y = H - 1.2 - drop;
     cable.current.scale.y = drop + 0.6;
     cable.current.position.y = H - 0.6 - (drop + 0.6) / 2;
   });
 
-  if (!block) return null;
+  if (!liveYard && !fallbackBlock) return null;
   return (
-    <group ref={root} position={[block.x, 0, block.z]}>
+    <group ref={root} position={[baseX, 0, baseZ]} rotation={[0, -rotRad, 0]}>
       {[-1.6, 1.6].map((x) =>
         [-span, span].map((z) => (
           <group key={`${x}${z}`}>

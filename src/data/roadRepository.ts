@@ -1,6 +1,6 @@
 import type { CreateRoadInput, RoadSegment } from "./roadTypes";
 
-const STORAGE_KEY = "hipg_road_network_v1";
+const STORAGE_KEY = "hipg_road_network_v3";
 
 export const DEFAULT_HIPG_ROADS: RoadSegment[] = [
   // 1. WESTERN FINGER ROADS & HIGHWAY
@@ -118,19 +118,19 @@ export const DEFAULT_HIPG_ROADS: RoadSegment[] = [
   {
     id: "road-inter-stack",
     name: "Inter-Container Handling Corridor",
-    x: -18,
-    z: 80,
-    width: 300,
-    depth: 6.5,
+    x: -44,
+    z: 91.5,
+    width: 205,
+    depth: 5.0,
     color: "#232830",
   },
   {
     id: "road-arterial-corridor-2",
     name: "Arterial Corridor 2",
     x: -18,
-    z: 106,
+    z: 116.0,
     width: 300,
-    depth: 8.5,
+    depth: 7.5,
     color: "#232830",
     hasMarking: true,
     markingColor: "#E6C844",
