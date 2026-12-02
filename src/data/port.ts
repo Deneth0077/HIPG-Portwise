@@ -346,7 +346,6 @@ export const QUAY_CRANES: QuayCrane[] = [
   { id: "STS-02", x: 137.5, berth: 2, vesselId: "seastar-07", mode: "discharge", movesPerHour: 32, movesToday: 198, model: "ZPMC 65t", operator: "Tan Wei Ming" },
   { id: "STS-03", x: 137.5, berth: 2, vesselId: "seastar-07", mode: "discharge", movesPerHour: 34, movesToday: 214, model: "Liebherr STS 70t", operator: "Priya Nair" },
   { id: "STS-04", x: 137.5, berth: 2, vesselId: "seastar-07", mode: "paused", movesPerHour: 0, movesToday: 88, model: "ZPMC 65t", operator: "Lim Jun Hao", reason: "Squall stop" },
-  { id: "STS-05", x: 127.5, berth: 3, mode: "idle", movesPerHour: 0, movesToday: 0, model: "Liebherr STS 70t", operator: "Hafiz Ismail", reason: "Berth standby" },
   { id: "STS-06", x: 50.0, berth: 4, mode: "idle", movesPerHour: 0, movesToday: 64, model: "Portal 40t", operator: "Chen Jia Hui", reason: "Berth standby" },
   { id: "STS-13", x: -158.2, berth: 8, vesselId: "nordic-spirit", mode: "discharge", movesPerHour: 29, movesToday: 156, model: "ZPMC 65t", operator: "Suraj Menon" },
   { id: "STS-14", x: -158.2, berth: 8, vesselId: "nordic-spirit", mode: "discharge", movesPerHour: 31, movesToday: 172, model: "Liebherr STS 70t", operator: "Amara Perera" },

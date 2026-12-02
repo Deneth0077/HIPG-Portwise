@@ -507,6 +507,29 @@ function YardRoads() {
 export const inBasin = (x: number, z: number): boolean =>
   x > -140 && x < 155.76 && z > -170 && z < -16.67;
 
+/** Main Southern Yard Pavement clipped along the angled Berth 03 quay line so no corner protrudes into the water. */
+function SouthernYardPavement() {
+  const { geometry, material } = useMemo(() => {
+    const shape = new THREE.Shape();
+    // 2D shape coordinates map (x, -z) when rotated [-PI/2, 0, 0]
+    shape.moveTo(-239.5, -275);
+    shape.lineTo(155.5, -275);
+    shape.lineTo(155.5, -32.1);
+    shape.lineTo(108.4, 15);
+    shape.lineTo(-239.5, 15);
+    shape.closePath();
+
+    const geom = new THREE.ShapeGeometry(shape);
+    const m = mat(COLORS.pavement, { rough: 1 });
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = 1;
+    m.polygonOffsetUnits = 1;
+    return { geometry: geom, material: m };
+  }, []);
+
+  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow geometry={geometry} material={material} />;
+}
+
 /** Static environment: HIPG multi-sided quays, basin-conforming pavements, buildings, and lighting. */
 export const Terrain = memo(function Terrain() {
   return (
@@ -542,7 +565,7 @@ export const Terrain = memo(function Terrain() {
 
       {/* 2. Terminal Ground Pavements (conforming to the HIPG yard sectors) */}
       {/* Main Southern Yard Pavement (Container stacks & RoRo blocks) */}
-      <Flat x={-42} z={130} w={395} d={290} color={COLORS.pavement} y={0} polygonOffset offsetFactor={1} />
+      <SouthernYardPavement />
       {/* Western Yard Finger (Customs Inspection & Dual Purpose blocks) */}
       <Flat x={-190} z={-93} w={100} d={215} color={COLORS.pavement} y={0} polygonOffset offsetFactor={1} />
       {/* Northern Apron Pavement (09W, 10W, 11W) */}
