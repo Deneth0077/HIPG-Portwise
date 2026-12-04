@@ -65,18 +65,20 @@ export default function Overview() {
         </div>
       }
       right={
-        <>
-          {showAlerts && (
-            <CloseableSlot label="Alerts" onClose={() => setShowAlerts(false)}>
-              <AlertsPanel />
-            </CloseableSlot>
-          )}
-          {showSchedule && (
-            <CloseableSlot label="Port Schedule" onClose={() => setShowSchedule(false)}>
-              <PortSchedule />
-            </CloseableSlot>
-          )}
-        </>
+        showAlerts || showSchedule ? (
+          <>
+            {showAlerts && (
+              <CloseableSlot label="Alerts" onClose={() => setShowAlerts(false)}>
+                <AlertsPanel />
+              </CloseableSlot>
+            )}
+            {showSchedule && (
+              <CloseableSlot label="Port Schedule" onClose={() => setShowSchedule(false)}>
+                <PortSchedule />
+              </CloseableSlot>
+            )}
+          </>
+        ) : undefined
       }
       bottom={
         showBottom ? (

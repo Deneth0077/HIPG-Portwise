@@ -118,14 +118,14 @@ export function HudLayout({ left, right, bottom, bottomLeft, wideLeft, sheetOrde
           {bottomLeft ? <div>{bottomLeft}</div> : null}
         </div>
         <div className="scroll-thin flex min-h-0 flex-1 items-start justify-end overflow-y-auto">
-          {rightContent ? <CameraRail /> : null}
+          {rightContent && !hidden ? <CameraRail /> : null}
         </div>
-        {rightContent ? (
+        {rightContent && !hidden ? (
           <div className="flex min-h-0 w-[380px] shrink-0 flex-col items-end">
-            <div className={cn("scroll-thin flex max-h-full min-h-0 w-full flex-col gap-3 overflow-y-auto", fade, hidden && "translate-x-6")}>{rightContent}</div>
+            <div className={cn("scroll-thin flex max-h-full min-h-0 w-full flex-col gap-3 overflow-y-auto", fade)}>{rightContent}</div>
           </div>
         ) : (
-          <div className="flex min-h-0 shrink-0 flex-col items-end justify-end">
+          <div className="scroll-thin flex min-h-0 shrink-0 flex-col items-end justify-start overflow-y-auto">
             <CameraRail />
           </div>
         )}

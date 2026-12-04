@@ -1,7 +1,7 @@
 import type { BuildingConfig, CreateBuildingInput } from "./buildingTypes";
 import { COLORS } from "./layout";
 
-const STORAGE_KEY = "hipg_building_management_v1";
+const STORAGE_KEY = "hipg_building_management_v2";
 
 export const DEFAULT_HIPG_BUILDINGS: BuildingConfig[] = [
   {
