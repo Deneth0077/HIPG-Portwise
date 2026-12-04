@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
 import { Outlines, Text } from "@react-three/drei";
 import { CONTAINERS, containerById, buildContainers, computeBayLabels, computeBlockGrid } from "@/data/containers";
@@ -19,6 +19,7 @@ import { cameraApi } from "./CameraRig";
 import { FONT_URL } from "./Terrain";
 
 const MUTED = new THREE.Color("#D8D2C4");
+const MAX_CONTAINER_INSTANCES = 80000;
 
 export const fillTone = (fill: number): ChipTone => (fill >= 0.85 ? "brick" : fill >= 0.6 ? "amber" : "moss");
 
@@ -67,13 +68,16 @@ export function YardContainers() {
     const m = ref.current;
     if (!m) return;
     const o = new THREE.Object3D();
-    activeContainers.forEach((c, i) => {
+    const count = Math.min(MAX_CONTAINER_INSTANCES, activeContainers.length);
+    m.count = count;
+    for (let i = 0; i < count; i++) {
+      const c = activeContainers[i];
       o.position.set(c.x, c.y, c.z);
       o.rotation.set(0, c.rotY ?? 0, 0);
       o.scale.set(c.scaleX ?? 3.0, 1.25, 1.3);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
-    });
+    }
     m.instanceMatrix.needsUpdate = true;
     m.computeBoundingSphere();
   }, [activeContainers]);
@@ -82,11 +86,13 @@ export function YardContainers() {
     const m = ref.current;
     if (!m) return;
     const col = new THREE.Color();
-    activeContainers.forEach((c, i) => {
+    const count = Math.min(MAX_CONTAINER_INSTANCES, activeContainers.length);
+    for (let i = 0; i < count; i++) {
+      const c = activeContainers[i];
       const match = view !== "yard" || yardFilter === "all" || c.category === yardFilter;
       col.set(c.color);
       m.setColorAt(i, match ? col : MUTED);
-    });
+    }
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }, [activeContainers, yardFilter, view]);
 
@@ -115,7 +121,7 @@ export function YardContainers() {
 
   return (
     <group>
-      <instancedMesh ref={ref} args={[undefined, undefined, activeContainers.length]} geometry={unitBox} castShadow receiveShadow onPointerMove={onMove} onPointerOut={onOut} onClick={onClick}>
+      <instancedMesh ref={ref} args={[undefined, undefined, MAX_CONTAINER_INSTANCES]} geometry={unitBox} castShadow receiveShadow onPointerMove={onMove} onPointerOut={onOut} onClick={onClick}>
         <meshStandardMaterial roughness={0.82} />
       </instancedMesh>
       {hover && hover.id !== selected?.id ? (
@@ -236,8 +242,8 @@ function IndustrialYardApron({
 
   // Container bay & row grid calculation
   const { numBays, numRows } = useMemo(
-    () => (isContainerBlock ? computeBlockGrid(width, length, containerRows) : { numBays: 0, numRows: 0 }),
-    [isContainerBlock, width, length, containerRows],
+    () => (isContainerBlock ? computeBlockGrid(width, length, containerRows, customBayLabels) : { numBays: 0, numRows: 0 }),
+    [isContainerBlock, width, length, containerRows, customBayLabels],
   );
   const bayLabels = useMemo(
     () => (isContainerBlock ? computeBayLabels(numBays, { bayStart, bayStep, bayDirection, customBayLabels }) : []),
@@ -420,15 +426,18 @@ export function YardBlocks() {
     is3DEditMode,
     draftPosition,
     setDraftPosition,
+    applyDraftPosition,
     draftDimensions,
     isPickingLocation,
     onLocationPicked,
   } = useYardManagement();
 
-  const [dragPlanePoint, setDragPlanePoint] = useState<THREE.Vector3 | null>(null);
-  const dragPlaneRef = useRef<THREE.Mesh>(null);
   const isDragging = useRef(false);
   const dragOffset = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
+  const { camera, gl } = useThree();
+  const groundPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), []);
+  const raycaster = useMemo(() => new THREE.Raycaster(), []);
+  const intersectionPoint = useRef(new THREE.Vector3());
 
   const selectedBlockId =
     selectedYardId ||
@@ -437,6 +446,38 @@ export function YardBlocks() {
       : selection?.kind === "container"
       ? containerById(selection.id)?.blockId
       : undefined);
+
+  useEffect(() => {
+    const onWindowPointerMove = (e: PointerEvent) => {
+      if (!isDragging.current || !selectedBlockId) return;
+      const rect = gl.domElement.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+      if (raycaster.ray.intersectPlane(groundPlane, intersectionPoint.current)) {
+        const pt = intersectionPoint.current;
+        const newX = Math.round((pt.x - dragOffset.current.x) * 2) / 2;
+        const newZ = Math.round((pt.z - dragOffset.current.z) * 2) / 2;
+        setDraftPosition({ x: newX, z: newZ });
+      }
+    };
+
+    const onWindowPointerUp = () => {
+      if (isDragging.current) {
+        isDragging.current = false;
+        if (cameraApi.current) cameraApi.current.enabled = true;
+        document.body.style.cursor = "";
+        applyDraftPosition();
+      }
+    };
+
+    window.addEventListener("pointermove", onWindowPointerMove);
+    window.addEventListener("pointerup", onWindowPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onWindowPointerMove);
+      window.removeEventListener("pointerup", onWindowPointerUp);
+    };
+  }, [camera, gl, groundPlane, raycaster, selectedBlockId, setDraftPosition, applyDraftPosition]);
 
   return (
     <group name="hipg-yard-blocks">
@@ -461,32 +502,6 @@ export function YardBlocks() {
           <meshBasicMaterial color="#0284C7" transparent opacity={0.12} depthWrite={false} />
         </mesh>
       )}
-
-      {/* 2. Drag plane active while dragging a yard in 3D edit mode */}
-      <mesh
-        ref={dragPlaneRef}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.1, 0]}
-        visible={false}
-        onPointerMove={(e) => {
-          if (!isDragging.current || !selectedBlockId) return;
-          e.stopPropagation();
-          const newX = Math.round((e.point.x - dragOffset.current.x) * 2) / 2;
-          const newZ = Math.round((e.point.z - dragOffset.current.z) * 2) / 2;
-          setDraftPosition({ x: newX, z: newZ });
-        }}
-        onPointerUp={(e) => {
-          if (isDragging.current) {
-            e.stopPropagation();
-            isDragging.current = false;
-            if (cameraApi.current) cameraApi.current.enabled = true;
-            document.body.style.cursor = "";
-          }
-        }}
-      >
-        <planeGeometry args={[2000, 2000]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
 
       {/* 3. Render all configured yard blocks dynamically */}
       {yards.map((b) => {
@@ -541,8 +556,9 @@ export function YardBlocks() {
                 rotation={[-Math.PI / 2, 0, 0]}
                 position={[0, 0.08, 0]}
                 onPointerDown={(e) => {
-                  if (is3DEditMode && isSel) {
+                  if (is3DEditMode || e.altKey) {
                     e.stopPropagation();
+                    if (!isSel) selectYard(b.id);
                     isDragging.current = true;
                     dragOffset.current = {
                       x: e.point.x - posX,
@@ -610,7 +626,7 @@ export function YardCrane({ blockId, phase }: { blockId: string; phase: number }
   const rotDeg = isSel && draftDimensions ? draftDimensions.rotation : (liveYard?.rotation ?? 0);
   const rotRad = (rotDeg * Math.PI) / 180;
 
-  const { numBays, numRows } = computeBlockGrid(blockW, blockL, liveYard?.containerRows);
+  const { numBays, numRows } = computeBlockGrid(blockW, blockL, liveYard?.containerRows, liveYard?.customBayLabels);
   const halfX = (numBays * BAY_PITCH) / 2;
   const halfZ = (numRows * ROW_PITCH) / 2;
   const span = halfZ + 0.72;

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import { FastForward, Pause, Play, Radio, Rewind, StepBack, StepForward } from "lucide-react";
+import { ChevronDown, FastForward, Pause, Play, Radio, Rewind, StepBack, StepForward } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptics";
 import { MIN_T, SIM_START_SEC, TIMELINE_EVENTS, clockSnapshot, fmtClock, fmtDuration, timeControl, useClock } from "@/sim/simStore";
 import type { ClockSnapshot } from "@/sim/simStore";
 import { usePort } from "@/state/PortProvider";
-import { useHudHidden } from "@/state/hudVisibility";
+import { hudVisibility, useHudHidden, useLiveBarHidden } from "@/state/hudVisibility";
 
 const REWIND_RATES = [-2, -8, -32];
 const FORWARD_RATES = [2, 8, 32];
@@ -323,6 +323,23 @@ export function TimeBar() {
   const snap = useClock();
   const playing = snap.live || snap.rate !== 0;
   const hudHidden = useHudHidden();
+  const liveBarHidden = useLiveBarHidden();
+
+  if (liveBarHidden && !hudHidden) {
+    return (
+      <div className="pointer-events-none absolute bottom-[max(14px,var(--sab))] left-4 z-20">
+        <button
+          type="button"
+          onClick={() => hudVisibility.setLiveBarHidden(false)}
+          className="pointer-events-auto flex items-center gap-2 rounded-[12px] border border-hairline bg-paper/95 px-3 py-1.5 text-[12px] font-semibold text-ink shadow-panel transition-colors hover:bg-sand"
+          title="Show Live Timeline Bar"
+        >
+          <span className="h-2 w-2 rounded-full bg-moss" />
+          Show Live Bar · {fmtClock(SIM_START_SEC + snap.t)}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -353,6 +370,10 @@ export function TimeBar() {
         <Scrubber />
 
         <LiveState snap={snap} />
+
+        <TBtn label="Hide Live Bar" onClick={() => hudVisibility.setLiveBarHidden(true)}>
+          <ChevronDown className="h-[17px] w-[17px]" />
+        </TBtn>
       </div>
     </div>
   );

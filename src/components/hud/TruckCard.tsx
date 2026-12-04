@@ -55,6 +55,18 @@ export function TruckCard({ id }: { id: string }) {
             )}
           </DefRow>
         ) : null}
+        {truck.assignedQc ? <DefRow label="Assigned QC">{truck.assignedQc}</DefRow> : null}
+        {truck.assignedContainerId ? <DefRow label="Container">{truck.assignedContainerId}</DefRow> : null}
+        {truck.destinationBlock ? (
+          <DefRow label="Yard slot">
+            {truck.destinationBlock} · B{String(truck.destinationBay ?? 1).padStart(2, "0")} · R{String(truck.destinationRow ?? 1).padStart(2, "0")} · T{truck.destinationTier ?? 1}
+          </DefRow>
+        ) : null}
+        {truck.operationMode ? (
+          <DefRow label="Operation" mono={false}>
+            {truck.operationMode === "discharge" ? "QC → Yard (Discharge)" : "Yard → QC (Loading)"}
+          </DefRow>
+        ) : null}
         {truck.gate ? <DefRow label="Gate lane" mono={false}>{truck.gate}</DefRow> : null}
         {truck.kind === "drayage" ? null : <DefRow label="Time in terminal">{minutes} min</DefRow>}
         <DefRow label="Type">{truck.kind === "itv" ? "ITV tractor" : "Tractor + 40' chassis"}</DefRow>

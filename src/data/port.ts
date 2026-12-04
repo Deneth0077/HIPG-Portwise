@@ -2,6 +2,7 @@ import type { Alert, BerthBooking, QuayCrane, RoutePoint, Truck, Vessel, YardBlo
 import { BLOCK_COL_X, BLOCK_ROW_Z, GATE_X } from "./layout";
 import { AVE_N, AVE_S } from "./facilities";
 import { DRAYAGE_TRUCKS } from "./drayage";
+import { findRoadPath, resolveContainerSlotPosition } from "@/lib/roadGraph";
 
 export const PORT_NAME = "Hambantota International Port";
 /** Port authority / city shown alongside the terminal name. */
@@ -476,142 +477,78 @@ interface ItvSpec {
   craneId: string;
   blockId: string;
   loading: boolean;
+  bay: number;
+  row: number;
+  tier: number;
 }
 
-/** Quay crane ⇄ yard block shuttle along the HIPG paved road network.
- *
- * Lane discipline (left-hand traffic, Sri Lanka):
- *  • Inbound  to crane / yard:  travels on the near (lower-z) lane  → z offset -1.8
- *  • Outbound from crane / yard: travels on the far  (higher-z) lane → z offset +1.8
- *
- * ITV goes under the STS crane outreach boom at x = 130 (CRANE_LANE_Z = 15 in crane-local
- * space), picks up / drops off at the apron lane, then heads to the yard or quay road.
+const CRANE_Z_MAP: Record<string, number> = {
+  "STS-01": 168,
+  "STS-07": 182,
+  "STS-08": 196,
+  "STS-02": 62,
+  "STS-03": 85,
+  "STS-04": 108,
+  "STS-06": 58,
+  "STS-13": -118,
+  "STS-14": -144,
+};
+
+/**
+ * Quay crane ⇄ yard block shuttle strictly constrained to the HIPG paved asphalt road network.
+ * Uses Dijkstra road-graph pathfinding (`findRoadPath`) and exact Bay/Row/Tier slot coordinates.
  */
-function itvRoute({ craneId, blockId, loading }: ItvSpec): RoutePoint[] {
-  const block = blockById(blockId);
-  const bx = block?.x ?? 28;
+function itvRoute({ craneId, blockId, loading, bay, row, tier }: ItvSpec): RoutePoint[] {
+  const slot = resolveContainerSlotPosition(blockId, bay, row, tier);
+  const yardPt: [number, number] = slot.accessPoint;
 
-  // ── Berth 08 Western Basin cranes (STS-13, STS-14) ──────────────────────────
-  // These cranes sit at x = -158.2. The ITV enters from the south (z = -93→-130),
-  // drives under the boom at x = -158.2 and collects from the apron, then routes
-  // east to the Basin Apron Road (z = 16), turns into the yard via the West Spine.
+  // Determine QC service point and road approach point
+  let qcApproachPt: [number, number];
+  let qcServicePt: [number, number];
+
   if (craneId === "STS-13" || craneId === "STS-14") {
-    const craneZMap: Record<string, number> = { "STS-13": -118, "STS-14": -144 };
-    const cz = craneZMap[craneId] ?? -130;
-    const cx = -158.2;
-    // Lane offsets along the western perimeter avenue (x = -165 ± 1.8)
-    const inboundX = -163.2;   // left lane (closer to quay)
-    const outboundX = -166.8;  // right lane (away from quay)
-    if (!loading) {
-      // Discharge: enter under crane boom, carry container to yard block
-      return [
-        // Drive inbound lane south to the crane position
-        { p: [inboundX, 16], hidden: true, load: false, status: `To ${craneId}` },
-        { p: [inboundX, cz], status: `Approaching ${craneId}` },
-        // Pull under the crane boom at the crane's apron position
-        { p: [cx, cz], wait: 7, load: true, status: `Loading at ${craneId}` },
-        // Back on outbound lane northbound
-        { p: [outboundX, cz], status: "To yard" },
-        { p: [outboundX, 16] },
-        // Turn east along Basin Apron Road (z=16) toward West Spine
-        { p: [-80, 16] },
-        { p: [-80, 80] },
-        { p: [bx, 80], wait: 6, load: false, status: `Grounding at ${blockId}` },
-        // Return west via Corridor 2 (z=106+1.8 = outbound lane)
-        { p: [bx, 107.8], status: "Back to crane" },
-        { p: [-80, 107.8] },
-        { p: [-80, 16] },
-        { p: [inboundX, 16], hidden: true },
-      ];
-    } else {
-      // Loading: pick container from yard, deliver to crane
-      return [
-        { p: [bx, 80], wait: 6, load: true, status: `Picking at ${blockId}` },
-        { p: [bx, 104.2], status: `To ${craneId}` },
-        { p: [-80, 104.2] },
-        { p: [-80, 16] },
-        { p: [outboundX, 16] },
-        { p: [outboundX, cz] },
-        { p: [cx, cz], wait: 7, load: false, status: `Delivering to ${craneId}` },
-        { p: [inboundX, cz], hidden: true, status: "Back to yard" },
-        { p: [inboundX, 16], hidden: true },
-        { p: [-80, 16] },
-        { p: [-80, 80] },
-      ];
-    }
+    const cz = CRANE_Z_MAP[craneId] ?? -130;
+    qcApproachPt = [-165, cz + 10];
+    qcServicePt = [-163.2, cz];
+  } else if (craneId === "STS-06") {
+    qcApproachPt = [64, 16];
+    qcServicePt = [58, 16];
+  } else {
+    const cz = CRANE_Z_MAP[craneId] ?? 85;
+    qcApproachPt = [130, cz + 10];
+    qcServicePt = [131.5, cz];
   }
 
-  // ── Berth 04 Portal crane (STS-06) ──────────────────────────────────────────
-  if (craneId === "STS-06") {
-    const cx = 58;
-    const cz = 16;
-    return [
-      { p: [cx, cz], wait: 7, load: !loading, status: `${loading ? "Delivering to" : "Loading at"} ${craneId}` },
-      { p: [64, cz + 1.8], status: "To yard" },
-      { p: [64, 81.8] },
-      { p: [bx, 81.8], wait: 6, load: loading, status: `Grounding at ${blockId}` },
-      { p: [-8, 78.2], status: `Back to ${craneId}` },
-      { p: [-8, cz - 1.8] },
-      { p: [cx, cz] },
-    ];
-  }
-
-  // ── Eastern Quay STS cranes (Berths 01 / 02) ────────────────────────────────
-  // Road lanes: inbound (to crane) uses z = cz - 1.8, outbound uses z = cz + 1.8.
-  // The ITV drives on the inbound (lower-z) quay road lane to reach the crane,
-  // enters under the outreach boom at x = 130, waits for container, then exits
-  // on the outbound (higher-z) lane.
-  const craneZMap: Record<string, number> = {
-    "STS-01": 168, "STS-07": 182, "STS-08": 196,
-    "STS-02": 62,  "STS-03": 85,  "STS-04": 108,
-    "STS-09": 140, "STS-10": 154, "STS-11": 170, "STS-12": 184,
-  };
-  const cz = craneZMap[craneId] ?? 85;
-  // STS boom outreach: the ITV drives to x=126 (under the boom), then to x=130 apron
-  // Quay service road lane centres: inbound at x=128.2 (southbound on right), outbound at x=131.8
-  const inboundLaneX = 128.2;
-  const outboundLaneX = 131.8;
-  const boomEntryX = 130;       // directly under the crane boom tip at the apron
-
-  const spineTurnX = bx > 64 ? 64 : bx > -8 ? -8 : -80;
+  const toYard = findRoadPath(qcServicePt, yardPt);
+  const toQc = findRoadPath(yardPt, qcApproachPt);
 
   if (!loading) {
-    // Discharge: ITV drives to crane, picks up container, brings to yard block
+    // Scenario A: QC -> Yard (Discharge)
     return [
-      // Approach crane on inbound lane (x = 128.2)
-      { p: [inboundLaneX, cz], status: `Approaching ${craneId}` },
-      // Pull into crane apron – drives right under the outreach boom
-      { p: [boomEntryX, cz], wait: 7, load: true, status: `Loading at ${craneId}` },
-      // Exit on outbound lane (x = 131.8), head south toward Corridor 2 (z = 106+1.8)
-      { p: [outboundLaneX, cz], status: "To yard" },
-      { p: [outboundLaneX, 107.8] },
-      // Westbound along Corridor 2 outbound lane toward block's spine
-      { p: [spineTurnX, 107.8] },
-      { p: [spineTurnX, 81.8] },
-      // Drop container at block
-      { p: [bx, 81.8], wait: 6, load: false, status: `Grounding at ${blockId}` },
-      // Loop north onto MAIN ROAD inbound eastbound lane (z = 53.5 - 1.8 = 51.7)
-      { p: [bx, 51.7], status: "Back to quay" },
-      { p: [inboundLaneX, 51.7] },
-      // Back north along inbound quay lane to crane
-      { p: [inboundLaneX, cz] },
+      { p: qcApproachPt, status: `Approaching ${craneId}` },
+      { p: qcServicePt, wait: 7, load: true, status: `Loading at ${craneId}` },
+      ...toYard.slice(1, -1).map((p): RoutePoint => ({ p, status: `To ${blockId} Bay ${String(bay).padStart(2, "0")}` })),
+      {
+        p: yardPt,
+        wait: 6,
+        load: false,
+        status: `Grounding at ${blockId} · B${String(bay).padStart(2, "0")} R${String(row).padStart(2, "0")} T${tier}`,
+      },
+      ...toQc.slice(1, -1).map((p): RoutePoint => ({ p, status: `Returning to ${craneId}` })),
     ];
   } else {
-    // Loading: pick container at yard, deliver under crane boom
+    // Scenario B: Yard -> QC (Loading)
     return [
-      { p: [bx, 81.8], wait: 6, load: true, status: `Picking at ${blockId}` },
-      // Move to MAIN ROAD outbound eastbound lane (z = 53.5 + 1.8 = 55.3)
-      { p: [bx, 55.3], status: `To ${craneId}` },
-      { p: [outboundLaneX, 55.3] },
-      // Head north along outbound quay lane to crane
-      { p: [outboundLaneX, cz] },
-      // Pull under the outreach boom to deliver
-      { p: [boomEntryX, cz], wait: 7, load: false, status: `Delivering to ${craneId}` },
-      // Exit on inbound lane, return south via Corridor 2
-      { p: [inboundLaneX, cz], status: "Back to yard" },
-      { p: [inboundLaneX, 104.2] },
-      { p: [spineTurnX, 104.2] },
-      { p: [spineTurnX, 81.8] },
+      {
+        p: yardPt,
+        wait: 6,
+        load: true,
+        status: `Picking at ${blockId} · B${String(bay).padStart(2, "0")} R${String(row).padStart(2, "0")} T${tier}`,
+      },
+      ...toQc.slice(1, -1).map((p): RoutePoint => ({ p, status: `Delivering to ${craneId}` })),
+      { p: qcApproachPt, status: `Approaching ${craneId}` },
+      { p: qcServicePt, wait: 7, load: false, status: `Delivering to ${craneId}` },
+      ...toYard.slice(1, -1).map((p): RoutePoint => ({ p, status: `Returning to ${blockId}` })),
     ];
   }
 }
@@ -732,30 +669,30 @@ export const TRUCKS: Truck[] = [
   },
 ];
 
-const ITV_SPECS: Array<[string, string, string, boolean, number]> = [
-  ["ITV-07", "STS-02", "L01", false, 0],
-  ["ITV-12", "STS-03", "M01", false, 9],
-  ["ITV-15", "STS-01", "H01", true, 4],
-  ["ITV-21", "STS-07", "L02", true, 15],
-  ["ITV-24", "STS-08", "M02", true, 3],
-  ["ITV-28", "STS-03", "L03", false, 11],
-  ["ITV-30", "STS-02", "M03", false, 6],
-  ["ITV-33", "STS-06", "L04", false, 2],
-  ["ITV-36", "STS-06", "M04", false, 13],
-  ["ITV-41", "STS-07", "H02", true, 8],
-  ["ITV-44", "STS-08", "L01", true, 17],
+const ITV_SPECS: Array<[string, string, string, boolean, number, number, number, number, string]> = [
+  ["ITV-07", "STS-02", "L01", false, 0, 5, 3, 2, "SSLU4820197"],
+  ["ITV-12", "STS-03", "M01", false, 9, 8, 2, 1, "MSKU3910442"],
+  ["ITV-15", "STS-01", "H01", true, 4, 4, 4, 3, "CMAU7729104"],
+  ["ITV-21", "STS-07", "L02", true, 15, 6, 2, 2, "EGHU5510823"],
+  ["ITV-24", "STS-08", "M02", true, 3, 11, 5, 1, "HLXU8102931"],
+  ["ITV-28", "STS-03", "L03", false, 11, 3, 1, 2, "ONEU6420118"],
+  ["ITV-30", "STS-02", "M03", false, 6, 9, 4, 3, "SSLU2901845"],
+  ["ITV-33", "STS-06", "L04", false, 2, 7, 3, 2, "MSKU9182734"],
+  ["ITV-36", "STS-06", "M04", false, 13, 12, 2, 1, "CMAU1029384"],
+  ["ITV-41", "STS-07", "H02", true, 8, 2, 5, 2, "EGHU4455661"],
+  ["ITV-44", "STS-08", "L01", true, 17, 10, 3, 3, "HLXU7788992"],
   // Berth 08 Western Basin ITV shuttles
-  ["ITV-51", "STS-13", "L02", false, 5],
-  ["ITV-52", "STS-14", "M02", false, 14],
-  ["ITV-53", "STS-13", "L03", false, 21],
-  ["ITV-54", "STS-14", "M01", false, 7],
+  ["ITV-51", "STS-13", "L02", false, 5, 4, 2, 1, "ONEU3344556"],
+  ["ITV-52", "STS-14", "M02", false, 14, 7, 4, 2, "SSLU6677889"],
+  ["ITV-53", "STS-13", "L03", false, 21, 5, 3, 1, "MSKU1122334"],
+  ["ITV-54", "STS-14", "M01", false, 7, 9, 1, 2, "CMAU9988776"],
 ];
 
 const ITV_DRIVERS = ["Luc Ngo", "Ravi Kumar", "Vinh Dinh", "Truong Mai", "Hai Lam", "Kiet Vo", "Nhan Ho", "Tin Le", "Bao Ha", "Thinh Ly", "An Trinh"];
 const ITV_BOXES = ["#F2622E", "#1E3A66", "#D9B26A", "#4E7A5A", "#B5463A", "#4F6D8F"];
 
 TRUCKS.push(
-  ...ITV_SPECS.map(([id, craneId, blockId, loading, offset], i): Truck => ({
+  ...ITV_SPECS.map(([id, craneId, blockId, loading, offset, bay, row, tier, containerId], i): Truck => ({
     id,
     plate: id,
     carrier: "HIPG Terminal Internal Fleet",
@@ -765,7 +702,14 @@ TRUCKS.push(
     containerColor: ITV_BOXES[i % ITV_BOXES.length],
     speed: 10,
     offset,
-    route: itvRoute({ craneId, blockId, loading }),
+    assignedQc: craneId,
+    assignedContainerId: containerId,
+    destinationBlock: blockId,
+    destinationBay: bay,
+    destinationRow: row,
+    destinationTier: tier,
+    operationMode: loading ? "loading" : "discharge",
+    route: itvRoute({ craneId, blockId, loading, bay, row, tier }),
   })),
 );
 

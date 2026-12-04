@@ -152,9 +152,9 @@ function generateBlockVehicles(
   };
 
   if (isWide) {
-    const colPitch = 2.2; // Width per car parking stall
-    const stallLen = 4.2; // Length per car stall
-    const aisleW = 4.6;   // Driving corridor between facing stalls
+    const colPitch = blockVehicleClass === "truck" ? 3.2 : blockVehicleClass === "van" ? 2.5 : 2.3;
+    const stallLen = blockVehicleClass === "truck" ? 6.0 : blockVehicleClass === "van" ? 4.8 : 4.3;
+    const aisleW = 4.8;   // Driving corridor between facing stalls
     const numCols = Math.floor(usableW / colPitch);
 
     let currentZ = cz - usableD / 2 + stallLen / 2;
@@ -189,9 +189,9 @@ function generateBlockVehicles(
     }
   } else {
     // Narrow block: rows run along Z (vehicles face X)
-    const rowPitch = 2.2;
-    const stallLen = 4.2;
-    const aisleW = 4.6;
+    const rowPitch = blockVehicleClass === "truck" ? 3.2 : blockVehicleClass === "van" ? 2.5 : 2.3;
+    const stallLen = blockVehicleClass === "truck" ? 6.0 : blockVehicleClass === "van" ? 4.8 : 4.3;
+    const aisleW = 4.8;
     const numRows = Math.floor(usableD / rowPitch);
 
     let currentX = cx - usableW / 2 + stallLen / 2;
@@ -296,10 +296,20 @@ export const YardRoRoVehicles = memo(function YardRoRoVehicles() {
               );
             })}
 
+            {/* Perimeter Parking Zone Border */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, -d / 2 + 0.5]}>
+              <planeGeometry args={[w - 1, 0.16]} />
+              <meshBasicMaterial color="#F8FAFC" transparent opacity={0.55} depthWrite={false} />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, d / 2 - 0.5]}>
+              <planeGeometry args={[w - 1, 0.16]} />
+              <meshBasicMaterial color="#F8FAFC" transparent opacity={0.55} depthWrite={false} />
+            </mesh>
+
             {/* Central Aisle Directional Paint */}
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, 0]}>
-              <planeGeometry args={[w - 6, 0.18]} />
-              <meshBasicMaterial color="#EAB308" transparent opacity={0.65} depthWrite={false} />
+              <planeGeometry args={[w - 6, 0.22]} />
+              <meshBasicMaterial color="#EAB308" transparent opacity={0.75} depthWrite={false} />
             </mesh>
           </group>
         );

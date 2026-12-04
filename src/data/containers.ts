@@ -94,10 +94,10 @@ export function computeBayLabels(numBays: number, opts?: BayNumberingOptions): s
   const start = opts?.bayStart ?? 1;
   const step = opts?.bayStep ?? 2;
   const dir = opts?.bayDirection ?? "rtl";
-  const custom = opts?.customBayLabels;
+  const validCustom = opts?.customBayLabels?.map((s) => s.trim()).filter(Boolean);
 
   return Array.from({ length: numBays }, (_, b) => {
-    const override = custom?.[b]?.trim();
+    const override = validCustom?.[b];
     if (override) return override;
     const idx = dir === "rtl" ? numBays - 1 - b : b;
     const num = start + idx * step;
@@ -105,9 +105,16 @@ export function computeBayLabels(numBays: number, opts?: BayNumberingOptions): s
   });
 }
 
-/** Computes the number of bays and rows for a container yard block given its dimensions and optional row override. */
-export function computeBlockGrid(width: number, depth: number, containerRows?: number): { numBays: number; numRows: number } {
-  const numBays = Math.max(2, Math.min(30, Math.floor((width - 0.8) / BAY_PITCH)));
+/** Computes the number of bays and rows for a container yard block given its dimensions and optional overrides. */
+export function computeBlockGrid(
+  width: number,
+  depth: number,
+  containerRows?: number,
+  customBayLabels?: string[],
+): { numBays: number; numRows: number } {
+  const validCustomCount = customBayLabels?.map((s) => s.trim()).filter(Boolean).length ?? 0;
+  const autoBays = Math.max(2, Math.min(45, Math.floor((width - 0.8) / BAY_PITCH)));
+  const numBays = validCustomCount > 0 ? Math.max(1, Math.min(45, validCustomCount)) : autoBays;
   const autoRows = Math.max(1, Math.floor((depth - 1.4) / ROW_PITCH));
   const numRows = containerRows !== undefined ? Math.max(1, Math.min(16, Math.round(containerRows))) : autoRows;
   return { numBays, numRows };
@@ -129,7 +136,7 @@ export function buildContainers(customBlocks?: CustomContainerBlock[]): Rendered
     const customBlock = block as CustomContainerBlock;
     const bw = block.width ?? (BLOCK_HALF_X * 2);
     const bd = block.depth ?? (BLOCK_HALF_Z * 2);
-    const { numBays, numRows } = computeBlockGrid(bw, bd, customBlock.containerRows);
+    const { numBays, numRows } = computeBlockGrid(bw, bd, customBlock.containerRows, customBlock.customBayLabels);
     const bayLabels = computeBayLabels(numBays, customBlock);
     const halfX = (numBays * BAY_PITCH) / 2;
     const halfZ = (numRows * ROW_PITCH) / 2;

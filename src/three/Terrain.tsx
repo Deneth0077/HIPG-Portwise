@@ -170,7 +170,7 @@ function Quay() {
 
 function Gate01() {
   return (
-    <group position={[-130, 0, 222]}>
+    <group position={[-280, 0, 268]}>
       {/* Overhead Gate Canopy */}
       <mesh geometry={unitBox} material={mat("#2A313D")} position={[0, 5.5, 0]} scale={[16, 0.9, 8]} castShadow receiveShadow />
       <mesh geometry={unitBox} material={litMat(COLORS.signal, "#38BDF8", 0.9)} position={[0, 4.9, 0]} scale={[16.2, 0.25, 8.2]} />
@@ -497,8 +497,6 @@ function YardRoads() {
 
       {/* 5. GATE 01 & NEW CUSTOMS COMPOUND ACCESS */}
       <Flat x={-95} z={185} w={6.5} d={75} color="#232830" y={0.04} polygonOffset offsetFactor={-1} />
-      <Flat x={-130} z={148} w={76} d={6.5} color="#232830" y={0.04} polygonOffset offsetFactor={-1} />
-      <Flat x={-130} z={222} w={76} d={6.5} color="#232830" y={0.04} polygonOffset offsetFactor={-1} />
     </group>
   );
 }
@@ -512,11 +510,11 @@ function SouthernYardPavement() {
   const { geometry, material } = useMemo(() => {
     const shape = new THREE.Shape();
     // 2D shape coordinates map (x, -z) when rotated [-PI/2, 0, 0]
-    shape.moveTo(-239.5, -275);
-    shape.lineTo(155.5, -275);
+    shape.moveTo(-550, -320);
+    shape.lineTo(155.5, -320);
     shape.lineTo(155.5, -32.1);
     shape.lineTo(108.4, 15);
-    shape.lineTo(-239.5, 15);
+    shape.lineTo(-550, 15);
     shape.closePath();
 
     const geom = new THREE.ShapeGeometry(shape);

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { selKey, usePort } from "@/state/PortProvider";
-import { useHudHidden } from "@/state/hudVisibility";
+import { useHudHidden, useLiveBarHidden } from "@/state/hudVisibility";
 import { sheet } from "@/state/sheet";
 import { useIsCompact, useIsPhone, useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
@@ -64,6 +64,7 @@ function GestureHint() {
 export function HudLayout({ left, right, bottom, bottomLeft, wideLeft, sheetOrder = DEFAULT_ORDER }: HudLayoutProps) {
   const { overrideSelection } = usePort();
   const hidden = useHudHidden();
+  const liveBarHidden = useLiveBarHidden();
   const isCompact = useIsCompact();
   const isPhone = useIsPhone();
   const isLandscapeShort = useMediaQuery(LANDSCAPE_SHORT);
@@ -110,13 +111,13 @@ export function HudLayout({ left, right, bottom, bottomLeft, wideLeft, sheetOrde
   const fade = cn("transition-[opacity,transform,visibility] duration-300", hidden && "invisible opacity-0");
   const rightContent = inspector ?? right;
   return (
-    <div className={cn("pointer-events-none absolute inset-x-0 top-[var(--hud-top)] z-20 flex flex-col gap-3 p-4", hidden ? "bottom-0" : "bottom-[calc(76px+var(--sab))]")}>
+    <div className={cn("pointer-events-none absolute inset-x-0 top-[var(--hud-top)] z-20 flex flex-col gap-3 p-4", hidden || liveBarHidden ? "bottom-4" : "bottom-[calc(76px+var(--sab))]")}>
       <div className="flex min-h-0 flex-1 flex-row gap-3">
         <div className={cn("flex min-h-0 shrink-0 flex-col justify-between gap-3", wideLeft ? "w-[440px]" : "w-[248px]", fade, hidden && "-translate-x-6")}>
           <div className="scroll-thin flex min-h-0 flex-col gap-3 overflow-y-auto">{left}</div>
           {bottomLeft ? <div>{bottomLeft}</div> : null}
         </div>
-        <div className="flex min-h-0 flex-1 items-end justify-end">
+        <div className="scroll-thin flex min-h-0 flex-1 items-start justify-end overflow-y-auto">
           {rightContent ? <CameraRail /> : null}
         </div>
         {rightContent ? (

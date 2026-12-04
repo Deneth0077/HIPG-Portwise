@@ -16,6 +16,22 @@ interface RoadSegmentVisualProps {
   isHovered?: boolean;
 }
 
+/** Painted lane directional arrow (shaft + arrowhead) lying flat on the asphalt. */
+function RoadArrow({ position, rotY }: { position: [number, number, number]; rotY: number }) {
+  return (
+    <group position={position} rotation={[-Math.PI / 2, 0, rotY]}>
+      <mesh position={[0, -0.5, 0]}>
+        <planeGeometry args={[0.28, 1.5]} />
+        <meshBasicMaterial color="#F8FAFC" transparent opacity={0.9} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, 0.55, 0]}>
+        <circleGeometry args={[0.58, 3]} />
+        <meshBasicMaterial color="#F8FAFC" transparent opacity={0.9} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
 /**
  * Photorealistic 3D Industrial Port Road Model
  * Renders raised asphalt beds, concrete curbs, solid outer shoulder lines,
@@ -98,23 +114,19 @@ function RoadSegmentModel({
               );
             })}
 
-          {/* Directional Traffic Chevrons / Arrows for Arterial Corridors */}
+          {/* Directional Traffic Chevrons / Arrows & Stop Lines for Arterial Corridors */}
           {hasArrows && (
             <>
-              {/* Westbound Lane Arrow */}
-              <group position={[-span * 0.25, roadH + 0.007, -widthAcross * 0.22]} rotation={[-Math.PI / 2, 0, 0]}>
-                <mesh>
-                  <planeGeometry args={[1.8, 0.28]} />
-                  <meshBasicMaterial color="#FFFFFF" depthWrite={false} />
-                </mesh>
-              </group>
-              {/* Eastbound Lane Arrow */}
-              <group position={[span * 0.25, roadH + 0.007, widthAcross * 0.22]} rotation={[-Math.PI / 2, 0, 0]}>
-                <mesh>
-                  <planeGeometry args={[1.8, 0.28]} />
-                  <meshBasicMaterial color="#FFFFFF" depthWrite={false} />
-                </mesh>
-              </group>
+              <RoadArrow position={[-span * 0.25, roadH + 0.007, -widthAcross * 0.22]} rotY={Math.PI / 2} />
+              <RoadArrow position={[span * 0.25, roadH + 0.007, widthAcross * 0.22]} rotY={-Math.PI / 2} />
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-span / 2 + 1.2, roadH + 0.006, 0]}>
+                <planeGeometry args={[0.45, widthAcross - curbW * 2 - 0.5]} />
+                <meshBasicMaterial color="#F8FAFC" transparent opacity={0.85} depthWrite={false} />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[span / 2 - 1.2, roadH + 0.006, 0]}>
+                <planeGeometry args={[0.45, widthAcross - curbW * 2 - 0.5]} />
+                <meshBasicMaterial color="#F8FAFC" transparent opacity={0.85} depthWrite={false} />
+              </mesh>
             </>
           )}
         </>
@@ -155,23 +167,19 @@ function RoadSegmentModel({
               );
             })}
 
-          {/* Directional Traffic Chevrons / Arrows for Arterial Corridors */}
+          {/* Directional Traffic Chevrons / Arrows & Stop Lines for Arterial Corridors */}
           {hasArrows && (
             <>
-              {/* Northbound Lane Arrow */}
-              <group position={[-widthAcross * 0.22, roadH + 0.007, -span * 0.25]} rotation={[-Math.PI / 2, 0, 0]}>
-                <mesh>
-                  <planeGeometry args={[0.28, 1.8]} />
-                  <meshBasicMaterial color="#FFFFFF" depthWrite={false} />
-                </mesh>
-              </group>
-              {/* Southbound Lane Arrow */}
-              <group position={[widthAcross * 0.22, roadH + 0.007, span * 0.25]} rotation={[-Math.PI / 2, 0, 0]}>
-                <mesh>
-                  <planeGeometry args={[0.28, 1.8]} />
-                  <meshBasicMaterial color="#FFFFFF" depthWrite={false} />
-                </mesh>
-              </group>
+              <RoadArrow position={[-widthAcross * 0.22, roadH + 0.007, -span * 0.25]} rotY={0} />
+              <RoadArrow position={[widthAcross * 0.22, roadH + 0.007, span * 0.25]} rotY={Math.PI} />
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, roadH + 0.006, -span / 2 + 1.2]}>
+                <planeGeometry args={[widthAcross - curbW * 2 - 0.5, 0.45]} />
+                <meshBasicMaterial color="#F8FAFC" transparent opacity={0.85} depthWrite={false} />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, roadH + 0.006, span / 2 - 1.2]}>
+                <planeGeometry args={[widthAcross - curbW * 2 - 0.5, 0.45]} />
+                <meshBasicMaterial color="#F8FAFC" transparent opacity={0.85} depthWrite={false} />
+              </mesh>
             </>
           )}
         </>

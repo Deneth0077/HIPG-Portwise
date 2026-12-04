@@ -541,12 +541,15 @@ export const TwinPropertiesInspector = memo(function TwinPropertiesInspector() {
                       dimensions.width,
                       dimensions.length,
                       yData.containerRows,
+                      yData.customBayLabels,
                     );
                     const currentLabels = computeBayLabels(numBays, yData);
 
                     const updateRows = (nextRows: number) => {
                       const clamped = Math.max(1, Math.min(16, nextRows));
                       const nextLength = Math.max(4, Math.round((clamped * ROW_PITCH + 1.9) * 10) / 10);
+                      setDimensions((prev) => ({ ...prev, length: nextLength }));
+                      yardMgr.setDraftDimensions(null);
                       yardMgr.updateYardAction(id, {
                         containerRows: clamped,
                         length: nextLength,
@@ -654,8 +657,22 @@ export const TwinPropertiesInspector = memo(function TwinPropertiesInspector() {
                                 : currentLabels.join(", ")
                             }
                             onChange={(e) => {
-                              const parts = e.target.value.split(",").map((s) => s.trim());
+                              const raw = e.target.value;
+                              if (!raw.trim()) {
+                                yardMgr.updateYardAction(id, { customBayLabels: undefined });
+                                return;
+                              }
+                              const parts = raw.split(",").map((s) => s.trim());
                               yardMgr.updateYardAction(id, { customBayLabels: parts });
+                            }}
+                            onBlur={(e) => {
+                              const parts = e.target.value
+                                .split(",")
+                                .map((s) => s.trim())
+                                .filter(Boolean);
+                              yardMgr.updateYardAction(id, {
+                                customBayLabels: parts.length > 0 ? parts : undefined,
+                              });
                             }}
                             className="w-full rounded-[6px] border border-hairline bg-paper px-2 py-1 font-mono text-[10.5px] text-ink focus:outline-none focus:border-signal"
                             placeholder="e.g. 01, 03, 05, 07..."
@@ -741,11 +758,20 @@ export const TwinPropertiesInspector = memo(function TwinPropertiesInspector() {
                               type="text"
                               value={(yData.fortyFootBays ?? []).join(", ")}
                               onChange={(e) => {
+                                const raw = e.target.value;
+                                const bays = raw.split(",").map((s) => s.trim());
+                                yardMgr.updateYardAction(id, {
+                                  fortyFootBays: raw.trim() ? bays : undefined,
+                                });
+                              }}
+                              onBlur={(e) => {
                                 const bays = e.target.value
                                   .split(",")
                                   .map((s) => s.trim())
                                   .filter(Boolean);
-                                yardMgr.updateYardAction(id, { fortyFootBays: bays });
+                                yardMgr.updateYardAction(id, {
+                                  fortyFootBays: bays.length > 0 ? bays : undefined,
+                                });
                               }}
                               className="w-full rounded-[6px] border border-hairline bg-paper px-2 py-1 font-mono text-[10.5px] text-ink focus:outline-none focus:border-signal"
                               placeholder="Optional e.g. 01, 05, 09..."

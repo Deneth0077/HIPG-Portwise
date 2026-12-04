@@ -55,6 +55,9 @@ export function QuayCrane({ crane, index }: { crane: QuayCraneT; index: number }
   const forestays = useRef<THREE.Group>(null);
   const lastCycle = useRef<number>(-1);
   const boomAngle = useRef<number>(crane.mode === "paused" || crane.mode === "idle" ? -1.32 : 0);
+  const BLUE_CRANES = new Set(["STS-01", "STS-02", "STS-06", "STS-13", "STS-14"]);
+  const craneColor = BLUE_CRANES.has(crane.id) ? COLORS.signal : COLORS.brick;
+  const twistLockMat = useRef<THREE.MeshStandardMaterial>(null);
   const vessel = VESSELS.find((v) => v.id === crane.vesselId);
   const loading = vessel?.status === "loading";
   const offset = craneOffset(index);
@@ -164,7 +167,7 @@ export function QuayCrane({ crane, index }: { crane: QuayCraneT; index: number }
     const shipZ = shipZBase + row * 1.32;
     const tier = 3 - ((cycle + index) % 3);
     const shipY = WATER_Y + DECK_Y + 0.65 + tier * 1.3 + 0.75;
-    const landY = 0.65 + 0.75;
+    const landY = 1.32 + 0.78;
     const pickZ = loading ? CRANE_LANE_Z : shipZ;
     const dropZ = loading ? shipZ : CRANE_LANE_Z;
     const pickY = loading ? landY : shipY;
@@ -213,7 +216,12 @@ export function QuayCrane({ crane, index }: { crane: QuayCraneT; index: number }
     cable.current.scale.y = Math.max(0.1, len);
     cable.current.position.y = y + 0.3 + len / 2;
     carried.current.visible = carrying;
-    // Land-side box: discharge leaves a box on the apron, loading waits for pickup.
+    if (twistLockMat.current) {
+      twistLockMat.current.color.set(carrying ? "#10B981" : "#E8A317");
+      twistLockMat.current.emissive.set(carrying ? "#10B981" : "#E8A317");
+      twistLockMat.current.emissiveIntensity = carrying ? 1.1 : 0.35;
+    }
+    // Land-side box: discharge leaves a box on the apron/trailer, loading waits for pickup.
     landBox.current.visible = loading ? !(t >= 2.2 && t < 11.6) : !(carrying && t > 7.6 && t < CRANE_DROP_AT);
   });
 
@@ -275,44 +283,44 @@ export function QuayCrane({ crane, index }: { crane: QuayCraneT; index: number }
         {[LAND_RAIL_Z, SEA_RAIL_Z].map((z) =>
           [-legX, legX].map((x) => (
             <group key={`${x}-${z}`}>
-              <Part position={[x, 7.6, z]} scale={[0.85, 15.2, 0.85]} color={ORANGE} />
+              <Part position={[x, 7.6, z]} scale={[0.85, 15.2, 0.85]} color={craneColor} />
               <Part position={[x, 0.45, z]} scale={[2.6, 0.9, 1.1]} color={COLORS.steelDark} />
             </group>
           )),
         )}
         {[-legX, legX].map((x) => (
           <group key={`p${x}`}>
-            <Part position={[x, 15.2, 15]} scale={[0.95, 0.95, SEA_RAIL_Z - LAND_RAIL_Z + 0.9]} color={ORANGE} />
-            <Beam from={[x, 1.2, LAND_RAIL_Z]} to={[x, 10, SEA_RAIL_Z]} size={0.32} color={ORANGE} />
+            <Part position={[x, 15.2, 15]} scale={[0.95, 0.95, SEA_RAIL_Z - LAND_RAIL_Z + 0.9]} color={craneColor} />
+            <Beam from={[x, 1.2, LAND_RAIL_Z]} to={[x, 10, SEA_RAIL_Z]} size={0.32} color={craneColor} />
           </group>
         ))}
         {[LAND_RAIL_Z, SEA_RAIL_Z].map((z) => (
-          <Part key={`s${z}`} position={[0, 10.2, z]} scale={[legX * 2 + 0.8, 0.7, 0.7]} color={ORANGE} />
+          <Part key={`s${z}`} position={[0, 10.2, z]} scale={[legX * 2 + 0.8, 0.7, 0.7]} color={craneColor} />
         ))}
         {/* Apex */}
         {[-3, 3].map((x) => (
-          <Part key={`a${x}`} position={[x, 21.2, 15]} scale={[0.6, 12, 0.6]} color={ORANGE} />
+          <Part key={`a${x}`} position={[x, 21.2, 15]} scale={[0.6, 12, 0.6]} color={craneColor} />
         ))}
-        <Part position={[0, 27, 15]} scale={[6.6, 0.6, 0.8]} color={ORANGE} />
-        <Beam from={[-1.4, 27, 15]} to={[-1.4, BOOM_Y + 0.4, 1.5]} size={0.22} color={ORANGE} />
-        <Beam from={[1.4, 27, 15]} to={[1.4, BOOM_Y + 0.4, 1.5]} size={0.22} color={ORANGE} />
+        <Part position={[0, 27, 15]} scale={[6.6, 0.6, 0.8]} color={craneColor} />
+        <Beam from={[-1.4, 27, 15]} to={[-1.4, BOOM_Y + 0.4, 1.5]} size={0.22} color={craneColor} />
+        <Beam from={[1.4, 27, 15]} to={[1.4, BOOM_Y + 0.4, 1.5]} size={0.22} color={craneColor} />
         <group ref={forestays}>
-          <Beam from={[-1.4, 27, 15]} to={[-1.4, BOOM_Y + 0.4, 33]} size={0.2} color={ORANGE} />
-          <Beam from={[1.4, 27, 15]} to={[1.4, BOOM_Y + 0.4, 33]} size={0.2} color={ORANGE} />
+          <Beam from={[-1.4, 27, 15]} to={[-1.4, BOOM_Y + 0.4, 33]} size={0.2} color={craneColor} />
+          <Beam from={[1.4, 27, 15]} to={[1.4, BOOM_Y + 0.4, 33]} size={0.2} color={craneColor} />
         </group>
         {/* Backreach boom + machinery house */}
         {[-1.4, 1.4].map((x) => (
-          <Part key={`b${x}`} position={[x, BOOM_Y, 9.75]} scale={[0.55, 1.3, 16.5]} color={ORANGE} />
+          <Part key={`b${x}`} position={[x, BOOM_Y, 9.75]} scale={[0.55, 1.3, 16.5]} color={craneColor} />
         ))}
         <Part position={[0, BOOM_Y + 1.4, 4.4]} scale={[4.2, 2.2, 5]} color="#F4F1EA" />
         <mesh geometry={unitBox} material={litMat(COLORS.ink, LIGHT.window, 1.1)} position={[0, BOOM_Y + 1.9, 4.4]} scale={[4.24, 0.4, 5.04]} />
         {/* Outreach boom (hinged at the sea rail) */}
         <group ref={outreach} position={[0, BOOM_Y, SEA_RAIL_Z]}>
           {[-1.4, 1.4].map((x) => (
-            <Part key={`o${x}`} position={[x, 0, 8]} scale={[0.55, 1.3, 16]} color={ORANGE} />
+            <Part key={`o${x}`} position={[x, 0, 8]} scale={[0.55, 1.3, 16]} color={craneColor} />
           ))}
           {[3, 7, 11, 15].map((z) => (
-            <Part key={`c${z}`} position={[0, 0.5, z]} scale={[3.2, 0.3, 0.3]} color={ORANGE} />
+            <Part key={`c${z}`} position={[0, 0.5, z]} scale={[3.2, 0.3, 0.3]} color={craneColor} />
           ))}
           {/* Night: boom floodlights + tip marker */}
           <Glow position={[-1.4, -0.95, 5]} color={LIGHT.white} size={3.2} />
@@ -342,6 +350,11 @@ export function QuayCrane({ crane, index }: { crane: QuayCraneT; index: number }
         <mesh ref={cable} geometry={unitBox} material={mat("#3A3F47")} position={[0, 12, 0]} scale={[0.12, 1, 0.12]} />
         <group ref={spreader} position={[0, TROLLEY_UP, 0]}>
           <mesh geometry={unitBox} material={mat(COLORS.amber)} position={[0, 0, 0]} scale={[3.1, 0.3, 1.35]} castShadow />
+          {/* Twist-lock status beacon on spreader */}
+          <mesh position={[0, 0.2, 0]}>
+            <boxGeometry args={[0.7, 0.14, 0.5]} />
+            <meshStandardMaterial ref={twistLockMat} color="#E8A317" emissive="#E8A317" emissiveIntensity={0.35} />
+          </mesh>
           <mesh ref={carried} geometry={unitBox} material={mat(CONTAINER_COLORS.orange)} position={[0, -0.8, 0]} scale={[3.0, 1.25, 1.26]} castShadow visible={false} />
         </group>
       </group>

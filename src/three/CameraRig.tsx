@@ -25,15 +25,27 @@ interface Shot {
 }
 
 const VIEWS: Record<CameraView, Shot> = {
-  overview: { target: [0, 0, -40], offset: [170, 230, 230] },
+  overview: { target: [-150, 0, 70], offset: [250, 310, 320] },
   vessels: { target: [155, 0, 130], offset: [90, 130, 140] },
-  yard: { target: [0, 0, 70], offset: [70, 140, 140] },
-  gate: { target: [-130, 0, 222], offset: [45, 60, 75] },
-  logistics: { target: [-170, 0, -50], offset: [110, 180, 190] },
+  yard: { target: [-180, 0, 100], offset: [120, 210, 220] },
+  gate: { target: [-282, 0, 222], offset: [55, 70, 85] },
+  logistics: { target: [-260, 0, -50], offset: [140, 210, 220] },
 };
 
 /** Imperative camera API used by the HUD camera rail. */
-export const cameraApi: { current: CameraControls | null } = { current: null };
+export const cameraApi: {
+  current: CameraControls | null;
+  setTopView: () => void;
+  setIsometricView: () => void;
+  setFreeCamera: () => void;
+  focusAt: (x: number, y: number, z: number, offset?: V3, follow?: string) => void;
+} = {
+  current: null,
+  setTopView: () => {},
+  setIsometricView: () => {},
+  setFreeCamera: () => {},
+  focusAt: () => {},
+};
 
 /** Current portrait/landscape pull-back factor, so shared views store a screen-independent range. */
 export const cameraFit: { current: number } = { current: 1 };
@@ -56,40 +68,40 @@ function shotFor(sel: Selection): Shot | null {
       const v = vesselById(sel.id);
       if (!v) return null;
       const pose = hipgBerthPose(v.berth);
-      if (v.inScene) return { target: [pose.x, 3, pose.z], offset: [40, 50, 78], follow: `vessel:${v.id}` };
-      return { target: [pose.x, 0, pose.z - 4], offset: [34, 44, 64] };
+      if (v.inScene) return { target: [pose.x, 3, pose.z], offset: [62, 76, 112], follow: `vessel:${v.id}` };
+      return { target: [pose.x, 0, pose.z - 4], offset: [56, 68, 98] };
     }
     case "crane": {
       const c = craneById(sel.id);
       if (!c) return null;
       const pose = hipgCranePose(c.id, c.berth, 0);
-      return { target: [pose.x, 10, pose.z], offset: [36, 32, 60] };
+      return { target: [pose.x, 10, pose.z], offset: [54, 52, 88] };
     }
     case "block": {
       const b = blockById(sel.id);
-      return b ? { target: [b.x, 2, b.z], offset: [28, 48, 56] } : null;
+      return b ? { target: [b.x, 2, b.z], offset: [52, 76, 92] } : null;
     }
     case "container": {
       const c = containerById(sel.id);
-      return c ? { target: [c.x, c.y, c.z], offset: [22, 30, 40] } : null;
+      return c ? { target: [c.x, c.y, c.z], offset: [42, 56, 68] } : null;
     }
     case "truck": {
       const t = truckById(sel.id);
-      return t ? { target: [-130, 1, 222], offset: [20, 26, 38], follow: `truck:${t.id}` } : null;
+      return t ? { target: [-130, 1, 222], offset: [38, 46, 64], follow: `truck:${t.id}` } : null;
     }
     case "facility": {
       const f = facilityById(sel.id);
       if (!f) return null;
       const s = Math.max(0.8, Math.min(2.2, Math.max(f.w, f.d) / 60));
-      return { target: [f.x, 2, f.z], offset: [44 * s, 58 * s, 84 * s] };
+      return { target: [f.x, 2, f.z], offset: [56 * s, 72 * s, 102 * s] };
     }
     case "shipment": {
       const s = shipmentById(sel.id);
       if (!s) return null;
-      if (s.truckId) return { target: [-130, 1, 222], offset: [44, 58, 80], follow: `truck:${s.truckId}` };
+      if (s.truckId) return { target: [-130, 1, 222], offset: [48, 64, 92], follow: `truck:${s.truckId}` };
       const c = containerById(s.containerIds[0]);
       if (s.current <= 1 && s.direction === "import") return shotFor({ kind: "vessel", id: s.vesselId });
-      return c ? { target: [c.x, c.y, c.z], offset: [18, 26, 34] } : null;
+      return c ? { target: [c.x, c.y, c.z], offset: [42, 54, 68] } : null;
     }
   }
   return null;
@@ -135,11 +147,38 @@ export function CameraRig() {
       // rather than shifting the camera target into the horizon and collapsing altitude.
       c.dollyToCursor = false;
 
-      // Strict boundaries to prevent the camera from ever dropping to ground level
-      c.minPolarAngle = THREE.MathUtils.degToRad(18);
-      c.maxPolarAngle = THREE.MathUtils.degToRad(62);
-      c.minDistance = 20;
-      c.maxDistance = 500;
+      // Allow full 360-degree azimuth rotation, true top-down view (1 deg), and low-angle inspection (84 deg)
+      // while keeping the camera safely above ground and water.
+      c.minPolarAngle = THREE.MathUtils.degToRad(1);
+      c.maxPolarAngle = THREE.MathUtils.degToRad(84);
+      c.minAzimuthAngle = -Infinity;
+      c.maxAzimuthAngle = Infinity;
+      c.minDistance = 14;
+      c.maxDistance = 950;
+
+      cameraApi.setTopView = () => {
+        followKey.current = undefined;
+        c.getTarget(tmpTarget);
+        const tx = THREE.MathUtils.clamp(tmpTarget.x, -260, 260);
+        const tz = THREE.MathUtils.clamp(tmpTarget.z, -260, 260);
+        void c.setLookAt(tx, 340, tz + 1.5, tx, 0, tz, true);
+      };
+
+      cameraApi.setIsometricView = () => {
+        followKey.current = undefined;
+        void c.setLookAt(175, 185, 205, 0, 0, 15, true);
+      };
+
+      cameraApi.setFreeCamera = () => {
+        followKey.current = undefined;
+        c.mouseButtons.left = CameraControlsImpl.ACTION.ROTATE;
+        c.mouseButtons.right = CameraControlsImpl.ACTION.TRUCK;
+      };
+
+      cameraApi.focusAt = (x: number, y: number, z: number, offset: V3 = [28, 36, 46], follow?: string) => {
+        followKey.current = follow;
+        void c.setLookAt(x + offset[0], y + offset[1], z + offset[2], x, y, z, true);
+      };
 
       const onKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Shift" && ref.current) ref.current.mouseButtons.left = CameraControlsImpl.ACTION.ROTATE;
@@ -192,13 +231,28 @@ export function CameraRig() {
       if (hit && ref.current) {
         const c = ref.current;
         void c.moveTo(hit.point.x, 0, hit.point.z, true);
-        void c.dollyTo(Math.max(40, c.distance * 0.7), true);
+        void c.dollyTo(Math.max(85, c.distance * 0.78), true);
       }
     };
 
     dom.addEventListener("dblclick", onDblClick);
+
+    // Ctrl + Mouse Wheel: zoom in/out smoothly even while holding/dragging any 3D element,
+    // and prevent browser page zoom.
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const c = ref.current;
+      if (!c) return;
+      const step = -Math.sign(e.deltaY) * Math.max(12, c.distance * 0.16);
+      void c.dolly(step, true);
+    };
+    dom.addEventListener("wheel", onWheel, { passive: false, capture: true });
+
     return () => {
       dom.removeEventListener("dblclick", onDblClick);
+      dom.removeEventListener("wheel", onWheel, { capture: true });
     };
   }, [gl, threeCamera, raycaster, scene]);
 
@@ -268,18 +322,15 @@ export function CameraRig() {
 
     const c = ref.current;
     if (c) {
-      // 1. Maintain camera altitude above ground:
-      // Minimum altitude scales with distance so zooming out always maintains an elevated viewpoint
-      // and never drops into the ground, water, or grazing angles.
-      const minAltitude = Math.max(16, c.distance * 0.28);
+      // 1. Maintain camera altitude safely above ground/water without blocking low-angle inspection
+      const minAltitude = Math.max(2.5, c.distance * 0.05);
       if (cam.position.y < minAltitude) {
         cam.position.y = minAltitude;
       }
 
-      // 2. Strict polar angle clamping:
-      // Instantly clamp polar angle without starting competing animations (passing false)
-      const maxPolar = THREE.MathUtils.degToRad(62);
-      const minPolar = THREE.MathUtils.degToRad(18);
+      // 2. Polar angle clamping (1° top-down to 84° low-angle)
+      const maxPolar = THREE.MathUtils.degToRad(84);
+      const minPolar = THREE.MathUtils.degToRad(1);
       if (c.polarAngle > maxPolar) {
         void c.rotatePolarTo(maxPolar, false);
       } else if (c.polarAngle < minPolar) {
@@ -297,12 +348,12 @@ export function CameraRig() {
         newTy = THREE.MathUtils.clamp(tmpTarget.y, 0, 8);
         targetNeedsUpdate = true;
       }
-      if (Math.abs(tmpTarget.x) > 360) {
-        newTx = THREE.MathUtils.clamp(tmpTarget.x, -320, 320);
+      if (Math.abs(tmpTarget.x) > 600) {
+        newTx = THREE.MathUtils.clamp(tmpTarget.x, -580, 340);
         targetNeedsUpdate = true;
       }
-      if (Math.abs(tmpTarget.z) > 360) {
-        newTz = THREE.MathUtils.clamp(tmpTarget.z, -320, 320);
+      if (Math.abs(tmpTarget.z) > 400) {
+        newTz = THREE.MathUtils.clamp(tmpTarget.z, -360, 360);
         targetNeedsUpdate = true;
       }
 
@@ -326,10 +377,10 @@ export function CameraRig() {
       makeDefault
       smoothTime={0.25}
       draggingSmoothTime={0.08}
-      minDistance={20}
-      maxDistance={500}
-      minPolarAngle={THREE.MathUtils.degToRad(18)}
-      maxPolarAngle={THREE.MathUtils.degToRad(62)}
+      minDistance={14}
+      maxDistance={950}
+      minPolarAngle={THREE.MathUtils.degToRad(1)}
+      maxPolarAngle={THREE.MathUtils.degToRad(84)}
       dollyToCursor={false}
       truckSpeed={1.8}
     />

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { Line } from "@react-three/drei";
+import { Line, Outlines } from "@react-three/drei";
 import type { Truck as TruckT, RoutePoint } from "@/data/types";
 import { TRUCKS } from "@/data/port";
 import { COLORS } from "@/data/layout";
+import { resolveContainerSlotPosition } from "@/lib/roadGraph";
 import { sceneRegistry, simActions, simT } from "@/sim/simStore";
 import { Part, Selectable, mat, unitBox } from "./parts";
 import { Chip3D } from "./Chip3D";
@@ -117,11 +118,27 @@ function TruckLabel({ truck }: { truck: TruckT }) {
   );
 }
 
+interface QcQueueEntry {
+  holderId: string | null;
+  waiters: string[];
+}
+const qcQueues = new Map<string, QcQueueEntry>();
+
+function getQcEntry(qcId: string): QcQueueEntry {
+  let e = qcQueues.get(qcId);
+  if (!e) {
+    e = { holderId: null, waiters: [] };
+    qcQueues.set(qcId, e);
+  }
+  return e;
+}
+
 function Truck({ truck }: { truck: TruckT }) {
   const group = useRef<THREE.Group>(null);
   const box = useRef<THREE.Mesh>(null);
   const timeline = useMemo(() => buildTimeline(truck.route, truck.speed), [truck]);
   const heading = useRef<number>(0);
+  const curPos = useRef<{ x: number; z: number } | null>(null);
   const pose = useRef<Pose>({ leg: timeline.legs[0], x: 0, z: 0 });
 
   useEffect(() => {
@@ -132,11 +149,68 @@ function Truck({ truck }: { truck: TruckT }) {
     };
   }, [truck.id]);
 
-  useFrame(() => {
+  useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
     const { leg, x, z } = poseAt(timeline, truck.offset, simT(), pose.current);
-    g.position.set(x, 0, z);
+
+    let targetX = x;
+    let targetZ = z;
+    let displayStatus = leg.status;
+
+    // Enforce QC Prime Mover Queue: only one PM in service position, others wait behind at safe spacing
+    if (truck.kind === "itv" && truck.assignedQc) {
+      const qc = getQcEntry(truck.assignedQc);
+      const isServicing =
+        leg.kind === "wait" &&
+        (leg.status.startsWith("Loading at") || leg.status.startsWith("Delivering to"));
+      const isApproaching = leg.status.startsWith("Approaching");
+
+      if (isServicing) {
+        if (!qc.holderId || qc.holderId === truck.id) {
+          qc.holderId = truck.id;
+          const idx = qc.waiters.indexOf(truck.id);
+          if (idx !== -1) qc.waiters.splice(idx, 1);
+        } else {
+          // Another PM still holds the service position -> wait behind it
+          if (!qc.waiters.includes(truck.id)) qc.waiters.push(truck.id);
+          const rank = qc.waiters.indexOf(truck.id) + 1;
+          const dirX = Math.cos(heading.current);
+          const dirZ = -Math.sin(heading.current);
+          targetX = x - dirX * (8.5 * rank);
+          targetZ = z - dirZ * (8.5 * rank);
+          displayStatus = `Queued at ${truck.assignedQc} (#${rank})`;
+        }
+      } else if (isApproaching) {
+        if (qc.holderId && qc.holderId !== truck.id) {
+          if (!qc.waiters.includes(truck.id)) qc.waiters.push(truck.id);
+          const rank = qc.waiters.indexOf(truck.id) + 1;
+          const dx = leg.to[0] - x;
+          const dz = leg.to[1] - z;
+          const rem = Math.hypot(dx, dz);
+          const minStop = 8.5 * rank;
+          if (rem < minStop && rem > 0.01) {
+            targetX = leg.to[0] - (dx / rem) * minStop;
+            targetZ = leg.to[1] - (dz / rem) * minStop;
+            displayStatus = `Queued at ${truck.assignedQc} (#${rank})`;
+          }
+        }
+      } else {
+        if (qc.holderId === truck.id) qc.holderId = null;
+        const idx = qc.waiters.indexOf(truck.id);
+        if (idx !== -1) qc.waiters.splice(idx, 1);
+      }
+    }
+
+    if (!curPos.current) {
+      curPos.current = { x: targetX, z: targetZ };
+    } else {
+      const ease = Math.min(1, dt * 10);
+      curPos.current.x += (targetX - curPos.current.x) * ease;
+      curPos.current.z += (targetZ - curPos.current.z) * ease;
+    }
+
+    g.position.set(curPos.current.x, 0, curPos.current.z);
     g.visible = !leg.hidden;
     if (leg.kind === "move" && (leg.to[0] !== leg.from[0] || leg.to[1] !== leg.from[1])) {
       const target = Math.atan2(-(leg.to[1] - leg.from[1]), leg.to[0] - leg.from[0]);
@@ -147,7 +221,7 @@ function Truck({ truck }: { truck: TruckT }) {
     }
     g.rotation.y = heading.current;
     if (box.current) box.current.visible = leg.load;
-    simActions.setTruckStatus(truck.id, leg.status);
+    simActions.setTruckStatus(truck.id, displayStatus);
   });
 
   return (
@@ -354,14 +428,32 @@ function TruckTrails() {
   );
 }
 
-/** Animated dashed route for the shipment's truck. */
-function ShipmentRoute() {
+/** Animated dashed route for the selected Prime Mover or shipment truck, plus destination Bay/Row/Tier highlight. */
+function SelectedTruckRouteAndSlot() {
   const { selection } = usePort();
-  const truck = selection?.kind === "shipment" ? TRUCKS.find((t) => t.shipmentId === selection.id) : undefined;
+  const truck = useMemo(() => {
+    if (selection?.kind === "truck") return TRUCKS.find((t) => t.id === selection.id);
+    if (selection?.kind === "shipment") return TRUCKS.find((t) => t.shipmentId === selection.id);
+    return undefined;
+  }, [selection]);
+
   const points = useMemo(() => {
     if (!truck) return [];
-    return truck.route.filter((p) => !p.hidden).map((p) => new THREE.Vector3(p.p[0], 0.25, p.p[1]));
+    const pts = truck.route.filter((p) => !p.hidden).map((p) => new THREE.Vector3(p.p[0], 0.25, p.p[1]));
+    if (pts.length >= 2) pts.push(pts[0].clone());
+    return pts;
   }, [truck]);
+
+  const slot = useMemo(() => {
+    if (!truck?.destinationBlock) return null;
+    return resolveContainerSlotPosition(
+      truck.destinationBlock,
+      truck.destinationBay ?? 1,
+      truck.destinationRow ?? 1,
+      truck.destinationTier ?? 1,
+    );
+  }, [truck]);
+
   const ref = useRef<{ material: { dashOffset: number } } | null>(null);
   useFrame((_, dt) => {
     if (ref.current) ref.current.material.dashOffset -= dt * 4;
@@ -369,8 +461,20 @@ function ShipmentRoute() {
   if (!truck || points.length < 2) return null;
   return (
     <group>
-      <Line points={points} color="#FFFFFF" lineWidth={9} transparent opacity={0.85} />
-      <Line ref={ref as never} points={points} color={COLORS.signal} lineWidth={5} dashed dashSize={2.2} gapSize={1.4} />
+      <Line points={points} color="#FFFFFF" lineWidth={8} transparent opacity={0.8} />
+      <Line ref={ref as never} points={points} color={COLORS.signal} lineWidth={4.5} dashed dashSize={2.2} gapSize={1.4} />
+      {slot ? (
+        <group position={[slot.x, slot.y, slot.z]}>
+          <mesh geometry={unitBox} scale={[3.15, 1.35, 1.4]} raycast={() => null}>
+            <meshBasicMaterial color={COLORS.amber} transparent opacity={0.28} depthWrite={false} />
+            <Outlines thickness={0.08} color={COLORS.amber} />
+          </mesh>
+          <mesh position={[0, 2.2, 0]} raycast={() => null}>
+            <coneGeometry args={[0.45, 0.9, 4]} />
+            <meshStandardMaterial color={COLORS.amber} emissive={COLORS.amber} emissiveIntensity={0.7} />
+          </mesh>
+        </group>
+      ) : null}
     </group>
   );
 }
@@ -382,7 +486,7 @@ export function Trucks() {
       {TRUCKS.map((t) => (
         <Truck key={t.id} truck={t} />
       ))}
-      <ShipmentRoute />
+      <SelectedTruckRouteAndSlot />
     </group>
   );
 }

@@ -19,8 +19,8 @@ import {
   calculateYardMetrics,
 } from "./yardTypes";
 
-const STORAGE_KEY = "hipg_yard_management_v9";
-const STORAGE_VERSION = 9;
+const STORAGE_KEY = "hipg_yard_management_v12";
+const STORAGE_VERSION = 12;
 
 /** Maps legacy HIPG block category to new YardType & default capacity unit */
 function mapHipgCategory(category: string): { yardType: YardType; capacityUnit: CapacityUnit } {

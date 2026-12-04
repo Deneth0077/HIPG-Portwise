@@ -26,10 +26,10 @@ function CloseableSlot({ children, onClose, label }: { children: React.ReactNode
 
 export default function Overview() {
   const { setPageSelection, setView } = usePort();
-  const [showLeft, setShowLeft] = useState(true);
-  const [showAlerts, setShowAlerts] = useState(true);
-  const [showSchedule, setShowSchedule] = useState(true);
-  const [showBottom, setShowBottom] = useState(true);
+  const [showLeft, setShowLeft] = useState(false);
+  const [showAlerts, setShowAlerts] = useState(false);
+  const [showSchedule, setShowSchedule] = useState(false);
+  const [showBottom, setShowBottom] = useState(false);
 
   useEffect(() => {
     setPageSelection(null);

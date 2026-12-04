@@ -315,58 +315,58 @@ export const HIPG_YARD_BLOCKS: HipgYardBlockDef[] = [
   // --------------------------------------------------------------------------
   // A. RoRo Cargo Parking Areas (11 Blocks)
   // --------------------------------------------------------------------------
-  { id: "04A", label: "04A", category: "roro", description: "RoRo parking block 04A (Northern yard tier)", provisionalPosition: { x: -121, z: 35, approxWidth: 62, approxDepth: 30 } },
-  { id: "03A", label: "03A", category: "roro", description: "RoRo parking block 03A (Northern yard tier)", provisionalPosition: { x: -44, z: 35, approxWidth: 58, approxDepth: 30 } },
-  { id: "02A", label: "02A", category: "roro", description: "RoRo parking block 02A (Northern yard tier)", provisionalPosition: { x: 28, z: 35, approxWidth: 58, approxDepth: 30 } },
-  { id: "01A", label: "01A", category: "roro", description: "RoRo parking block 01A (Berth 04/03 corner)", provisionalPosition: { x: 97, z: 32, approxWidth: 52, approxDepth: 26 } },
-  { id: "02C", label: "02C", category: "roro", description: "RoRo parking block 02C (Central southern tier)", provisionalPosition: { x: 28, z: 134, approxWidth: 58, approxDepth: 22 } },
-  { id: "02D", label: "02D", category: "roro", description: "RoRo parking block 02D (Central southern tier)", provisionalPosition: { x: 28, z: 160, approxWidth: 58, approxDepth: 22 } },
-  { id: "01C", label: "01C", category: "roro", description: "RoRo parking block 01C (Eastern tier facing quays)", provisionalPosition: { x: 97, z: 130, approxWidth: 50, approxDepth: 16 } },
-  { id: "01D", label: "01D", category: "roro", description: "RoRo parking block 01D (Eastern tier facing quays)", provisionalPosition: { x: 97, z: 149, approxWidth: 50, approxDepth: 16 } },
-  { id: "01E", label: "01E", category: "roro", description: "RoRo parking block 01E (Eastern tier facing quays)", provisionalPosition: { x: 97, z: 166, approxWidth: 50, approxDepth: 16 } },
-  { id: "01F", label: "01F", category: "roro", description: "RoRo parking block 01F (Eastern tier facing quays)", provisionalPosition: { x: 97, z: 188, approxWidth: 50, approxDepth: 18 } },
-  { id: "01G", label: "01G", category: "roro", description: "RoRo parking block 01G (Eastern tier facing quays)", provisionalPosition: { x: 97, z: 210, approxWidth: 50, approxDepth: 18 } },
+  { id: "04A", label: "04A", category: "roro", description: "RoRo parking block 04A (Northern yard tier)", provisionalPosition: { x: -445, z: 38.5, approxWidth: 140, approxDepth: 24 } },
+  { id: "03A", label: "03A", category: "roro", description: "RoRo parking block 03A (Northern yard tier)", provisionalPosition: { x: -280, z: 38.5, approxWidth: 140, approxDepth: 24 } },
+  { id: "02A", label: "02A", category: "roro", description: "RoRo parking block 02A (Northern yard tier)", provisionalPosition: { x: -116, z: 38.5, approxWidth: 140, approxDepth: 24 } },
+  { id: "01A", label: "01A", category: "roro", description: "RoRo parking block 01A (Berth 04/03 corner)", provisionalPosition: { x: 48, z: 38.5, approxWidth: 140, approxDepth: 24 } },
+  { id: "02C", label: "02C", category: "roro", description: "RoRo parking block 02C (Central southern tier)", provisionalPosition: { x: -116, z: 184, approxWidth: 140, approxDepth: 24 } },
+  { id: "02D", label: "02D", category: "roro", description: "RoRo parking block 02D (Central southern tier)", provisionalPosition: { x: -116, z: 216, approxWidth: 140, approxDepth: 24 } },
+  { id: "01C", label: "01C", category: "roro", description: "RoRo parking block 01C (Eastern tier facing quays)", provisionalPosition: { x: 48, z: 179, approxWidth: 140, approxDepth: 14 } },
+  { id: "01D", label: "01D", category: "roro", description: "RoRo parking block 01D (Eastern tier facing quays)", provisionalPosition: { x: 48, z: 200, approxWidth: 140, approxDepth: 14 } },
+  { id: "01E", label: "01E", category: "roro", description: "RoRo parking block 01E (Eastern tier facing quays)", provisionalPosition: { x: 48, z: 221, approxWidth: 140, approxDepth: 14 } },
+  { id: "01F", label: "01F", category: "roro", description: "RoRo parking block 01F (Eastern tier facing quays)", provisionalPosition: { x: 48, z: 259, approxWidth: 140, approxDepth: 14 } },
+  { id: "01G", label: "01G", category: "roro", description: "RoRo parking block 01G (Eastern tier facing quays)", provisionalPosition: { x: 48, z: 277, approxWidth: 140, approxDepth: 14 } },
 
   // --------------------------------------------------------------------------
   // B. Alternative Yard Area for RoRo (7 Areas)
   // --------------------------------------------------------------------------
-  { id: "09W", label: "09W", category: "roro_alt", description: "Alternative RoRo yard at Berth 09 apron", provisionalPosition: { x: -90, z: -185, approxWidth: 88, approxDepth: 20 } },
-  { id: "10W", label: "10W", category: "roro_alt", description: "Alternative RoRo yard at Berth 10 apron", provisionalPosition: { x: 0, z: -185, approxWidth: 88, approxDepth: 20 } },
-  { id: "11W", label: "11W", category: "roro_alt", description: "Alternative RoRo yard at Berth 11 apron", provisionalPosition: { x: 90, z: -185, approxWidth: 88, approxDepth: 20 } },
+  { id: "09W", label: "09W", category: "roro_alt", description: "Alternative RoRo yard at Berth 09 apron", provisionalPosition: { x: -90, z: -188, approxWidth: 88, approxDepth: 20 } },
+  { id: "10W", label: "10W", category: "roro_alt", description: "Alternative RoRo yard at Berth 10 apron", provisionalPosition: { x: 0, z: -188, approxWidth: 88, approxDepth: 20 } },
+  { id: "11W", label: "11W", category: "roro_alt", description: "Alternative RoRo yard at Berth 11 apron", provisionalPosition: { x: 90, z: -188, approxWidth: 88, approxDepth: 20 } },
   { id: "5W", label: "5W", category: "roro_alt", description: "Alternative RoRo yard at Berth 05 apron with ramps", provisionalPosition: { x: -27, z: 3, approxWidth: 70, approxDepth: 14 } },
   { id: "4W", label: "4W", category: "roro_alt", description: "Alternative RoRo yard at Berth 04 apron with ramps", provisionalPosition: { x: 48, z: 3, approxWidth: 80, approxDepth: 14 } },
-  { id: "03A-04A", label: "03A-04A", category: "roro_alt", description: "Alternative RoRo connector strip between 03A and 04A", provisionalPosition: { x: -86.5, z: 35, approxWidth: 5, approxDepth: 30 } },
-  { id: "CY01", label: "CY01", category: "roro_alt", description: "Alternative RoRo area adjacent to Service Berth", provisionalPosition: { x: 112, z: 246, approxWidth: 26, approxDepth: 20 } },
+  { id: "03A-04A", label: "03A-04A", category: "roro_alt", description: "Alternative RoRo connector strip between 03A and 04A", provisionalPosition: { x: -370, z: 38.5, approxWidth: 4, approxDepth: 24 } },
+  { id: "CY01", label: "CY01", category: "roro_alt", description: "Alternative RoRo area adjacent to Service Berth", provisionalPosition: { x: 112, z: 310, approxWidth: 26, approxDepth: 20 } },
 
   // --------------------------------------------------------------------------
-  // C. Container Stacking Areas (13 Blocks)
+  // C. Container Stacking Areas (13 Blocks - 86-Bay Scale)
   // --------------------------------------------------------------------------
-  { id: "H01", label: "H01", category: "container", description: "Container block H01 (Central spine, LDN)", provisionalPosition: { x: 97, z: 63.0, approxWidth: 52, approxDepth: 10.6 } },
-  { id: "H02", label: "H02", category: "container", description: "Container block H02 (Central spine, LDN)", provisionalPosition: { x: 97, z: 76.5, approxWidth: 52, approxDepth: 10.6 } },
-  { id: "L01", label: "L01", category: "container", description: "Container block L01 (Central spine, LDN)", provisionalPosition: { x: 97, z: 90.0, approxWidth: 52, approxDepth: 10.6 } },
-  { id: "M01", label: "M01", category: "container", description: "Container block M01 (Central spine, LDN)", provisionalPosition: { x: 97, z: 103.5, approxWidth: 52, approxDepth: 10.6 } },
-  { id: "L02", label: "L02", category: "container", description: "Container block L02 (Central spine, LDN)", provisionalPosition: { x: 28, z: 64.0, approxWidth: 58, approxDepth: 11.2 } },
-  { id: "M02", label: "M02", category: "container", description: "Container block M02 (Central spine, LDN)", provisionalPosition: { x: 28, z: 80.0, approxWidth: 58, approxDepth: 11.2 } },
-  { id: "N02", label: "N02", category: "container", description: "Container block N02 (Southern container tier, LDN)", provisionalPosition: { x: 28, z: 103.0, approxWidth: 58, approxDepth: 11.2 } },
-  { id: "L03", label: "L03", category: "container", description: "Container block L03 (Central spine, LDN)", provisionalPosition: { x: -44, z: 64.0, approxWidth: 58, approxDepth: 11.2 } },
-  { id: "M03", label: "M03", category: "container", description: "Container block M03 (Central spine, LDN)", provisionalPosition: { x: -44, z: 80.0, approxWidth: 58, approxDepth: 11.2 } },
-  { id: "N03", label: "N03", category: "container", description: "Container block N03 (Southern container tier, LDN)", provisionalPosition: { x: -44, z: 103.0, approxWidth: 58, approxDepth: 11.2 } },
-  { id: "L04", label: "L04", category: "container", description: "Container block L04 (Central spine, LDN)", provisionalPosition: { x: -121, z: 64.0, approxWidth: 62, approxDepth: 11.2 } },
-  { id: "M04", label: "M04", category: "container", description: "Container block M04 (Central spine, DOG / MTY)", provisionalPosition: { x: -121, z: 80.0, approxWidth: 62, approxDepth: 11.2 } },
-  { id: "N04", label: "N04", category: "container", description: "Container block N04 (Southern container tier, MTY)", provisionalPosition: { x: -121, z: 103.0, approxWidth: 62, approxDepth: 11.2 } },
+  { id: "H01", label: "H01", category: "container", description: "Container block H01 (Central spine, LDN)", provisionalPosition: { x: 48, z: 79.0, approxWidth: 140, approxDepth: 15.0 } },
+  { id: "H02", label: "H02", category: "container", description: "Container block H02 (Central spine, LDN)", provisionalPosition: { x: 48, z: 99.0, approxWidth: 140, approxDepth: 15.0 } },
+  { id: "L01", label: "L01", category: "container", description: "Container block L01 (Central spine, LDN)", provisionalPosition: { x: 48, z: 131.0, approxWidth: 140, approxDepth: 13.0 } },
+  { id: "M01", label: "M01", category: "container", description: "Container block M01 (Central spine, LDN)", provisionalPosition: { x: 48, z: 147.0, approxWidth: 140, approxDepth: 13.0 } },
+  { id: "L02", label: "L02", category: "container", description: "Container block L02 (Central spine, LDN)", provisionalPosition: { x: -116, z: 79.0, approxWidth: 140, approxDepth: 15.0 } },
+  { id: "M02", label: "M02", category: "container", description: "Container block M02 (Central spine, LDN)", provisionalPosition: { x: -116, z: 99.0, approxWidth: 140, approxDepth: 15.0 } },
+  { id: "N02", label: "N02", category: "container", description: "Container block N02 (Southern container tier, LDN)", provisionalPosition: { x: -116, z: 138.5, approxWidth: 140, approxDepth: 16.0 } },
+  { id: "L03", label: "L03", category: "container", description: "Container block L03 (Central spine, LDN)", provisionalPosition: { x: -280, z: 79.0, approxWidth: 140, approxDepth: 15.0 } },
+  { id: "M03", label: "M03", category: "container", description: "Container block M03 (Central spine, LDN)", provisionalPosition: { x: -280, z: 99.0, approxWidth: 140, approxDepth: 15.0 } },
+  { id: "N03", label: "N03", category: "container", description: "Container block N03 (Southern container tier, LDN)", provisionalPosition: { x: -280, z: 138.5, approxWidth: 140, approxDepth: 16.0 } },
+  { id: "L04", label: "L04", category: "container", description: "Container block L04 (Central spine, LDN)", provisionalPosition: { x: -445, z: 79.0, approxWidth: 140, approxDepth: 15.0 } },
+  { id: "M04", label: "M04", category: "container", description: "Container block M04 (Central spine, DOG / MTY)", provisionalPosition: { x: -445, z: 99.0, approxWidth: 140, approxDepth: 15.0 } },
+  { id: "N04", label: "N04", category: "container", description: "Container block N04 (Southern container tier, MTY)", provisionalPosition: { x: -445, z: 138.5, approxWidth: 140, approxDepth: 16.0 } },
   { id: "CC0", label: "CC0", category: "container", hasReefer: true, description: "Reefer container block CC0 (North-west finger)", provisionalPosition: { x: -185, z: -212, approxWidth: 38, approxDepth: 14 } },
   { id: "C09", label: "C09", category: "container", hasReefer: true, description: "Reefer container block C09 (North-west finger)", provisionalPosition: { x: -185, z: -196, approxWidth: 38, approxDepth: 14 } },
-  { id: "A01", label: "A01", category: "container", description: "Container block A01 (Western sector)", provisionalPosition: { x: -160, z: -52, approxWidth: 10, approxDepth: 18 } },
+  { id: "A01", label: "A01", category: "container", description: "Container block A01 (Western sector)", provisionalPosition: { x: -160, z: -50, approxWidth: 10, approxDepth: 18 } },
 
   // --------------------------------------------------------------------------
   // D. Customs Inspection Yards (6 Areas)
   // --------------------------------------------------------------------------
-  { id: "A06", label: "A06", category: "customs", isMTV: true, description: "Customs Inspection Yard A06 (MTV)", provisionalPosition: { x: -210, z: -52, approxWidth: 10, approxDepth: 18 } },
-  { id: "A05", label: "A05", category: "customs", description: "Customs Inspection Yard A05", provisionalPosition: { x: -200, z: -52, approxWidth: 10, approxDepth: 18 } },
-  { id: "A04", label: "A04", category: "customs", description: "Customs Inspection Yard A04", provisionalPosition: { x: -190, z: -52, approxWidth: 10, approxDepth: 18 } },
-  { id: "A03", label: "A03", category: "customs", hasImdg: true, description: "Customs Inspection Yard A03 (IMDG dangerous goods)", provisionalPosition: { x: -180, z: -52, approxWidth: 10, approxDepth: 18 } },
-  { id: "A02", label: "A02", category: "customs", hasImdg: true, description: "Customs Inspection Yard A02 (IMDG dangerous goods)", provisionalPosition: { x: -170, z: -52, approxWidth: 10, approxDepth: 18 } },
-  { id: "NEW_CUSTOMS", label: "New Customs Yard", category: "customs", description: "New Customs Inspection Yard (Near Gate 01)", provisionalPosition: { x: -130, z: 185, approxWidth: 60, approxDepth: 74 } },
+  { id: "A06", label: "A06", category: "customs", isMTV: true, description: "Customs Inspection Yard A06 (MTV)", provisionalPosition: { x: -210, z: -50, approxWidth: 10, approxDepth: 18 } },
+  { id: "A05", label: "A05", category: "customs", description: "Customs Inspection Yard A05", provisionalPosition: { x: -200, z: -50, approxWidth: 10, approxDepth: 18 } },
+  { id: "A04", label: "A04", category: "customs", description: "Customs Inspection Yard A04", provisionalPosition: { x: -190, z: -50, approxWidth: 10, approxDepth: 18 } },
+  { id: "A03", label: "A03", category: "customs", hasImdg: true, description: "Customs Inspection Yard A03 (IMDG dangerous goods)", provisionalPosition: { x: -180, z: -50, approxWidth: 10, approxDepth: 18 } },
+  { id: "A02", label: "A02", category: "customs", hasImdg: true, description: "Customs Inspection Yard A02 (IMDG dangerous goods)", provisionalPosition: { x: -170, z: -50, approxWidth: 10, approxDepth: 18 } },
+  { id: "NEW_CUSTOMS", label: "New Customs Yard", category: "customs", description: "New Customs Inspection Yard (Near Gate 01)", provisionalPosition: { x: -280, z: 202, approxWidth: 110, approxDepth: 54 } },
 
   // --------------------------------------------------------------------------
   // E. Dual Purpose Yard (RoRo / Container) (16 Blocks)
@@ -380,13 +380,13 @@ export const HIPG_YARD_BLOCKS: HipgYardBlockDef[] = [
   { id: "C03", label: "C03", category: "dual_purpose", description: "Dual Purpose yard block C03", provisionalPosition: { x: -185, z: -120, approxWidth: 36, approxDepth: 8 } },
   { id: "C02", label: "C02", category: "dual_purpose", description: "Dual Purpose yard block C02", provisionalPosition: { x: -185, z: -108, approxWidth: 36, approxDepth: 8 } },
   { id: "C01", label: "C01", category: "dual_purpose", description: "Dual Purpose yard block C01", provisionalPosition: { x: -185, z: -96, approxWidth: 36, approxDepth: 8 } },
-  { id: "B06", label: "B06", category: "dual_purpose", description: "Dual Purpose yard block B06", provisionalPosition: { x: -210, z: -76, approxWidth: 8, approxDepth: 16 } },
-  { id: "B05", label: "B05", category: "dual_purpose", description: "Dual Purpose yard block B05", provisionalPosition: { x: -200, z: -76, approxWidth: 8, approxDepth: 16 } },
-  { id: "B04", label: "B04", category: "dual_purpose", description: "Dual Purpose yard block B04", provisionalPosition: { x: -190, z: -76, approxWidth: 8, approxDepth: 16 } },
-  { id: "B03", label: "B03", category: "dual_purpose", description: "Dual Purpose yard block B03", provisionalPosition: { x: -180, z: -76, approxWidth: 8, approxDepth: 16 } },
-  { id: "B02", label: "B02", category: "dual_purpose", description: "Dual Purpose yard block B02", provisionalPosition: { x: -170, z: -76, approxWidth: 8, approxDepth: 16 } },
-  { id: "B01", label: "B01", category: "dual_purpose", description: "Dual Purpose yard block B01", provisionalPosition: { x: -160, z: -76, approxWidth: 8, approxDepth: 16 } },
-  { id: "QMSE", label: "QMSE", category: "dual_purpose", description: "Dual Purpose yard area QMSE (Corner of 01A)", provisionalPosition: { x: 74, z: 42, approxWidth: 6, approxDepth: 6 } },
+  { id: "B06", label: "B06", category: "dual_purpose", description: "Dual Purpose yard block B06", provisionalPosition: { x: -210, z: -74, approxWidth: 8, approxDepth: 12 } },
+  { id: "B05", label: "B05", category: "dual_purpose", description: "Dual Purpose yard block B05", provisionalPosition: { x: -200, z: -74, approxWidth: 8, approxDepth: 12 } },
+  { id: "B04", label: "B04", category: "dual_purpose", description: "Dual Purpose yard block B04", provisionalPosition: { x: -190, z: -74, approxWidth: 8, approxDepth: 12 } },
+  { id: "B03", label: "B03", category: "dual_purpose", description: "Dual Purpose yard block B03", provisionalPosition: { x: -180, z: -74, approxWidth: 8, approxDepth: 12 } },
+  { id: "B02", label: "B02", category: "dual_purpose", description: "Dual Purpose yard block B02", provisionalPosition: { x: -170, z: -74, approxWidth: 8, approxDepth: 12 } },
+  { id: "B01", label: "B01", category: "dual_purpose", description: "Dual Purpose yard block B01", provisionalPosition: { x: -160, z: -74, approxWidth: 8, approxDepth: 12 } },
+  { id: "QMSE", label: "QMSE", category: "dual_purpose", description: "Dual Purpose yard area QMSE (Corner of 01A)", provisionalPosition: { x: -24, z: 48, approxWidth: 6, approxDepth: 6 } },
 ];
 
 // ============================================================================
@@ -407,8 +407,8 @@ export interface HipgBuildingDef {
 }
 
 export const HIPG_BUILDINGS: HipgBuildingDef[] = [
-  { id: "insee-wh", name: "Insee Warehouse", type: "warehouse", provisionalPosition: { x: -180, z: 70, approxWidth: 12, approxDepth: 45, height: 10 } },
-  { id: "hipl-wh", name: "HIPL Warehouse", type: "warehouse", provisionalPosition: { x: -165, z: 70, approxWidth: 12, approxDepth: 45, height: 10 } },
+  { id: "insee-wh", name: "Insee Warehouse", type: "warehouse", provisionalPosition: { x: -555, z: 90, approxWidth: 16, approxDepth: 55, height: 10 } },
+  { id: "hipl-wh", name: "HIPL Warehouse", type: "warehouse", provisionalPosition: { x: -575, z: 90, approxWidth: 16, approxDepth: 55, height: 10 } },
   { id: "by1", name: "BY1", type: "terminal_building", provisionalPosition: { x: -188, z: -60, approxWidth: 8, approxDepth: 40, height: 7 } },
   { id: "by2", name: "BY2", type: "terminal_building", provisionalPosition: { x: -188, z: -140, approxWidth: 8, approxDepth: 50, height: 7 } },
   { id: "by3", name: "BY3", type: "terminal_building", provisionalPosition: { x: -160, z: -235, approxWidth: 40, approxDepth: 8, height: 8 } },

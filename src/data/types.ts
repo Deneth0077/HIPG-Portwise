@@ -104,6 +104,13 @@ export interface Truck {
   offset: number;
   shipmentId?: string;
   baseWait?: number;
+  assignedQc?: string;
+  assignedContainerId?: string;
+  destinationBlock?: string;
+  destinationBay?: number;
+  destinationRow?: number;
+  destinationTier?: number;
+  operationMode?: "discharge" | "loading";
 }
 
 export type SelectionKind = "vessel" | "crane" | "truck" | "block" | "container" | "shipment" | "facility";
